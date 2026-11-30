@@ -50,3 +50,4 @@ jobs:
           name: failure-screenshots
           path: .vitest/attachments
           if-no-files-found: ignore
+          retention-days: 7
