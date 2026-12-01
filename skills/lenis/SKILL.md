@@ -1,6 +1,6 @@
 ---
 name: lenis
-description: Set up and debug Lenis smooth scroll (vanilla JS, React, Next.js, Vue, Nuxt) from the library's authors, Darkroom Engineering. Covers the recommended CSS, the frame loop, GSAP ScrollTrigger sync, Tempus ordering, WebGL scroll sync, per-frame performance in scroll callbacks, sticky pinning, nested scroll, anchors, snap, and reduced motion. Use when a task mentions Lenis, smooth scroll, `scroll-behavior: smooth`, ScrollTrigger lagging or jittering, scroll-synced WebGL, or a scroll-driven section that stutters.
+description: Set up and debug Lenis smooth scroll (vanilla JS, React, Next.js, Vue, Nuxt) from the library's authors, Darkroom Engineering. Covers the recommended CSS, the frame loop, GSAP ScrollTrigger sync, Tempus ordering, WebGL scroll sync, per-frame performance in scroll callbacks, sticky pinning, nested scroll, anchors, snap, client-side navigation and page transitions, and reduced motion. Use when a task mentions Lenis, smooth scroll, `scroll-behavior: smooth`, ScrollTrigger lagging or jittering, scroll-synced WebGL, or a scroll-driven section that stutters.
 license: MIT
 ---
 
@@ -233,6 +233,26 @@ Read `lenis.scroll` (or `animatedScroll`) inside the render callback that runs a
 - **Skip hidden work.** Opacity 0 and off-screen elements still cost style writes. Write only while an element is visible, plus one final write to hide it.
 - **Pin with `position: sticky`, not JavaScript.** Lenis keeps native scroll, so sticky works and moves in the same frame as the page. A `translateY` that follows the scroll 1:1 can trail by a frame; delete it and let the document move the element. Use `position: sticky; top: 0; height: 100svh`, set how long it holds with the parent's height, and use `overflow: clip` instead of `overflow: hidden` on ancestors, because `hidden` stops sticky from pinning.
 
+## Client-side navigation and page transitions
+
+A router scrolls the page natively. While Lenis glides, it ignores that scroll and writes its own value back on the next frame, so the page is dragged away from where the router put it. Stop the glide before the router scrolls.
+
+- **`stopInertiaOnNavigate: true`** stops it on a click on an internal link to another path. It does not cover back and forward, a navigation from code, or a router that scrolls later, when the navigation commits.
+- **`lenis.reset()`** (from 1.3.30) covers the rest. It stops the animation where it is and syncs Lenis to the page, without moving the page. Call it right before the router sets the scroll position, or in the same task right after. A frame later is too late: the glide has already moved the page back.
+- **Back and forward keep their restored position.** `reset()` writes nothing to the page, and Lenis follows the next native scroll. Call it in a `popstate` listener, whether the browser restores the position (`history.scrollRestoration = 'auto'`) or the router does, in the same task or later.
+- **`lenis.lock()` and `lenis.unlock()`** (from 1.3.30) are for a transition that takes time. `reset()` only stops the glide that is running: a wheel or touch gesture after it starts a new one, which drags the page when the router scrolls. `lock()` blocks gestures until `unlock()`. It does not stop a glide already running, so keep the `reset()`.
+
+```js
+// a page transition
+lenis.lock() // at the start: gestures are blocked
+// ...the leave animation runs, the router commits the new page
+lenis.reset() // right before the scroll position is set
+window.scrollTo(0, 0) // the router's own scroll, or yours
+lenis.unlock() // at the end
+```
+
+If the router does not reset scroll and nothing else scrolls the page on navigation, `lenis.scrollTo(0, { immediate: true })` on route change is enough, and it is the only option before 1.3.30. It stops the glide and moves the page in one call, also while `lock()` is held. Do not combine it with a router or a browser that sets the position in the same frame, back and forward included: Lenis drops the next native scroll event, keeps its own position while the page is somewhere else, and the next wheel tick jumps.
+
 ## Common problems
 
 | Symptom | Fix |
@@ -241,7 +261,7 @@ Read `lenis.scroll` (or `animatedScroll`) inside the render callback that runs a
 | Modal, dropdown, or code block will not scroll | `allowNestedScroll: true` (simplest, walks the DOM on each event), or mark the element with `data-lenis-prevent` (cheaper). From 1.3.29, `allowNestedScroll: 'smooth'` smooth-scrolls the nested element too, with its own Lenis instance. Variants: `data-lenis-prevent-wheel`, `-touch`, `-vertical`, `-horizontal`. The `prevent: (node) => boolean` option handles elements you cannot mark up. |
 | Anchor links jump or do nothing | `anchors: true`. For an 80px fixed header, set `scroll-padding-top: 80px` on `html` (Lenis honors it and `scroll-margin-top`) or pass `anchors: { offset: -80 }`. `offset` is added to the target position, so it must be negative to stop above it. |
 | Page still scrolls behind a modal that sets `overflow: hidden` on `<html>` | `autoToggle: true` with the recommended CSS (Safari > 17.3, Chrome > 116, Firefox > 128), or call `lenis.stop()` when the modal opens and `lenis.start()` when it closes. |
-| Inertia carries over after client-side navigation | `stopInertiaOnNavigate: true`, and `lenis.scrollTo(0, { immediate: true })` on route change if the router does not reset scroll. |
+| Inertia carries over after client-side navigation, or the page is dragged back after the router scrolls | `stopInertiaOnNavigate: true` for link clicks, and `lenis.reset()` before the router sets the scroll position for everything else. See "Client-side navigation and page transitions". |
 | ScrollTrigger positions are wrong or lag | Follow the GSAP section exactly: `lenis.on('scroll', ScrollTrigger.update)`, ticker `raf(time * 1000)`, `lagSmoothing(0)`, and no second driver. |
 | WebGL lags one frame behind the DOM | The renderer runs before Lenis. Put Lenis at Tempus order `-1` and the renderer after it. |
 | Pinned WebGL element shakes by 1px when scrolling stops | Two scroll values use different rounding. Derive both from `Math.round(lenis.scroll)` and write them on the same event. |
