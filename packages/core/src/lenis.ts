@@ -382,11 +382,16 @@ export class Lenis {
 
   private setScroll(scroll: number) {
     // behavior: 'instant' bypasses the scroll-behavior CSS property
+    // scrollBy is relative, so CSS scroll-state(scrolled) picks it up (#596)
+    // measured from the live position, so rounding cannot accumulate
+    const delta = scroll - this.actualScroll
+
+    if (delta === 0) return
 
     if (this.isHorizontal) {
-      this.options.wrapper.scrollTo({ left: scroll, behavior: 'instant' })
+      this.options.wrapper.scrollBy({ left: delta, behavior: 'instant' })
     } else {
-      this.options.wrapper.scrollTo({ top: scroll, behavior: 'instant' })
+      this.options.wrapper.scrollBy({ top: delta, behavior: 'instant' })
     }
   }
 
