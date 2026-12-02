@@ -1,28 +1,44 @@
 import { debounce } from './debounce'
 
-function removeParentSticky(element: HTMLElement) {
+type StickyElement = {
+  element: HTMLElement
+  position: string
+  priority: string
+}
+
+// Make the element and its sticky offset parents static. Returns them for
+// restoring, since a static ancestor is no longer an offset parent.
+function removeParentSticky(
+  element: HTMLElement,
+  removed: StickyElement[] = []
+) {
   const position = getComputedStyle(element).position
 
   const isSticky = position === 'sticky'
 
   if (isSticky) {
+    removed.push({
+      element,
+      position: element.style.getPropertyValue('position'),
+      priority: element.style.getPropertyPriority('position'),
+    })
     element.style.setProperty('position', 'static')
-    element.dataset.sticky = 'true'
   }
 
   if (element.offsetParent) {
-    removeParentSticky(element.offsetParent as HTMLElement)
+    removeParentSticky(element.offsetParent as HTMLElement, removed)
   }
+
+  return removed
 }
 
-function addParentSticky(element: HTMLElement) {
-  if (element?.dataset?.sticky === 'true') {
-    element.style.removeProperty('position')
-    delete element.dataset.sticky
-  }
-
-  if (element.offsetParent) {
-    addParentSticky(element.offsetParent as HTMLElement)
+function addParentSticky(removed: StickyElement[]) {
+  for (const { element, position, priority } of removed) {
+    if (position) {
+      element.style.setProperty('position', position, priority)
+    } else {
+      element.style.removeProperty('position')
+    }
   }
 }
 
@@ -161,7 +177,9 @@ export class SnapElement {
     let top: number | undefined
     let left: number | undefined
 
-    if (this.options.ignoreSticky) removeParentSticky(this.element)
+    const sticky = this.options.ignoreSticky
+      ? removeParentSticky(this.element)
+      : []
     if (this.options.ignoreTransform) {
       top = offsetTop(this.element)
       left = offsetLeft(this.element)
@@ -170,7 +188,7 @@ export class SnapElement {
       top = rect.top + scrollTop(this.element)
       left = rect.left + scrollLeft(this.element)
     }
-    if (this.options.ignoreSticky) addParentSticky(this.element)
+    addParentSticky(sticky)
 
     this.setRect({ top, left })
   }
