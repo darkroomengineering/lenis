@@ -84,7 +84,7 @@ export class SnapElement {
   rect: Rect = {}
   wrapperResizeObserver: ResizeObserver
   resizeObserver: ResizeObserver
-  debouncedWrapperResize: () => void
+  debouncedWrapperResize: (() => void) & { cancel: () => void }
 
   constructor(
     element: HTMLElement,
@@ -117,6 +117,7 @@ export class SnapElement {
   destroy() {
     this.wrapperResizeObserver.disconnect()
     this.resizeObserver.disconnect()
+    this.debouncedWrapperResize.cancel()
   }
 
   setRect({
