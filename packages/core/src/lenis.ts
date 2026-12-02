@@ -2,6 +2,13 @@ import { version } from '../../../package.json'
 import { Animate } from './animate'
 import { Dimensions } from './dimensions'
 import { Emitter } from './emitter'
+import {
+  androidFling,
+  DECELERATION_RATE,
+  glide,
+  MIN_FLING_VELOCITY,
+  VelocityTracker,
+} from './inertia'
 import { clamp, modulo } from './maths'
 import type {
   LenisEvent,
@@ -41,6 +48,8 @@ export class Lenis {
   private _resetVelocityTimeout: ReturnType<typeof setTimeout> | null = null
   private _rafId: number | null = null
   private _isDraggingSelection = false // true while a touch is dragging an iOS selection handle
+  private _isTouchStart = false // true until the first touchmove of a touch
+  private _isNativeTouch = false // true while a touch is left to the browser (pull to refresh, overscroll)
   // Instances adopted via `allowNestedScroll: 'smooth'`, advanced by this instance's raf
   private readonly nestedInstances = new Set<Lenis>()
   private _nestedSweepFrame = 0 // frame counter gating the disconnect sweep
@@ -59,6 +68,7 @@ export class Lenis {
    * Whether or not the device is running iOS
    */
   isIos: boolean
+  private readonly isAndroid: boolean
   /**
    * The time in ms since the lenis instance was created
    */
@@ -93,6 +103,8 @@ export class Lenis {
     Required<LenisOptions>,
     | 'duration'
     | 'easing'
+    | 'syncTouchLerp'
+    | 'touchInertiaExponent'
     | 'prevent'
     | 'virtualScroll'
     | '__experimental__naiveDimensions'
@@ -108,6 +120,8 @@ export class Lenis {
 
   // These are instanciated here as they don't need information from the options
   private readonly animate = new Animate()
+  // release velocity of the held touch (`syncTouch`)
+  private readonly velocityTracker = new VelocityTracker()
   private readonly emitter = new Emitter()
   // These are instanciated in the constructor as they need information from the options
   readonly dimensions: Dimensions // This is not private because it's used in the Snap class
@@ -129,8 +143,8 @@ export class Lenis {
     eventsTarget = wrapper,
     smoothWheel = true,
     syncTouch = false,
-    syncTouchLerp = 0.075,
-    touchInertiaExponent = 1.7,
+    syncTouchLerp,
+    touchInertiaExponent,
     duration, // in seconds
     easing,
     lerp = 0.1,
@@ -170,6 +184,7 @@ export class Lenis {
     }
 
     this.isIos = /(iPad|iPhone|iPod)/g.test(navigator.userAgent)
+    this.isAndroid = /android/i.test(navigator.userAgent)
 
     // Check if wrapper is <html>, fallback to window
     if (!wrapper || wrapper === document.documentElement) {
@@ -509,6 +524,12 @@ export class Lenis {
 
     this.isTouching = event.type === 'touchstart' || event.type === 'touchmove'
 
+    if (event.type === 'touchstart') {
+      this.velocityTracker.reset(event.timeStamp)
+      this._isTouchStart = true
+      this._isNativeTouch = false
+    }
+
     const isClickOrTap = deltaX === 0 && deltaY === 0
 
     const isTapToStop =
@@ -612,8 +633,33 @@ export class Lenis {
       return
     }
 
+    let delta = deltaY
+    if (this.options.gestureOrientation === 'both') {
+      delta = Math.abs(deltaY) > Math.abs(deltaX) ? deltaY : deltaX
+    } else if (this.options.gestureOrientation === 'horizontal') {
+      delta = deltaX
+    }
+
+    // A touch that starts at an edge of the page and pulls away from it is
+    // left to the browser: pull to refresh, the rubber band on iOS, swipe
+    // navigation. The browser decides on the first touchmove whether it pans,
+    // so the touch stays native until the finger lifts.
+    if (event.type === 'touchmove' && this._isTouchStart) {
+      this._isTouchStart = false
+      this._isNativeTouch =
+        this.options.syncTouch &&
+        this.options.overscroll &&
+        !this.options.infinite &&
+        this.options.wrapper === window &&
+        !this.isStopped &&
+        !this.isLocked &&
+        (delta < 0
+          ? this.actualScroll <= 0
+          : this.limit - this.actualScroll <= 1)
+    }
+
     const isSmooth =
-      (this.options.syncTouch && isTouch) ||
+      (this.options.syncTouch && isTouch && !this._isNativeTouch) ||
       (this.options.smoothWheel && isWheel)
 
     // A native touch pan that is already under way can't be stopped: its
@@ -643,13 +689,6 @@ export class Lenis {
       return
     }
 
-    let delta = deltaY
-    if (this.options.gestureOrientation === 'both') {
-      delta = Math.abs(deltaY) > Math.abs(deltaX) ? deltaY : deltaX
-    } else if (this.options.gestureOrientation === 'horizontal') {
-      delta = deltaX
-    }
-
     if (
       !this.options.overscroll ||
       this.options.infinite ||
@@ -674,19 +713,63 @@ export class Lenis {
     const isSyncTouch = isTouch && this.options.syncTouch
     const isTouchEnd = isTouch && event.type === 'touchend'
 
+    // `syncTouchLerp` and `touchInertiaExponent` keep the release they tuned
+    const hasLegacyInertia =
+      this.options.syncTouchLerp !== undefined ||
+      this.options.touchInertiaExponent !== undefined
+
+    if (isSyncTouch && isTouchEnd && !hasLegacyInertia) {
+      // The platform's own release. iOS (UIScrollView): under
+      // MIN_FLING_VELOCITY the scroll stops where the finger left it, otherwise
+      // it glides on its decay curve. Android: it flings on its Scroller's
+      // spline.
+      const physics = this.isAndroid ? 'android' : 'ios'
+      const velocity = this.velocityTracker.release(event.timeStamp, physics)
+      if (
+        this.prefersReducedMotion ||
+        (physics === 'ios' && Math.abs(velocity) < MIN_FLING_VELOCITY)
+      )
+        return
+
+      // the glide leaves from where the finger left the page: its last move
+      // may not have been drawn yet
+      this.animatedScroll = this.targetScroll
+      // no rubber-banding: the glide stops at the limit, still at speed
+      let room = Number.POSITIVE_INFINITY
+      if (!this.options.infinite) {
+        room = velocity > 0 ? this.limit - this.targetScroll : this.targetScroll
+      }
+      const fling =
+        physics === 'android'
+          ? androidFling(velocity, room)
+          : glide(velocity, DECELERATION_RATE, room)
+      if (fling) {
+        this.scrollTo(this.targetScroll + fling.distance, {
+          programmatic: false,
+          duration: fling.duration,
+          easing: fling.easing,
+        })
+      }
+      return
+    }
+
+    if (isSyncTouch && !isTouchEnd) {
+      this.velocityTracker.add(delta, event.timeStamp)
+    }
+
     const hasTouchInertia = isTouchEnd
 
     if (hasTouchInertia) {
       delta =
         Math.sign(delta) *
-        Math.abs(this.velocity) ** this.options.touchInertiaExponent
+        Math.abs(this.velocity) ** (this.options.touchInertiaExponent ?? 1.7)
     }
 
     this.scrollTo(this.targetScroll + delta, {
       programmatic: false,
       ...(isSyncTouch
         ? {
-            lerp: hasTouchInertia ? this.options.syncTouchLerp : 1,
+            lerp: hasTouchInertia ? (this.options.syncTouchLerp ?? 0.075) : 1,
           }
         : {
             lerp: this.options.lerp,
