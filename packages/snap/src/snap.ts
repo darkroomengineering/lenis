@@ -45,7 +45,7 @@ export class Snap {
     height: window.innerHeight,
   }
   isStopped = false
-  onSnapDebounced: (e: VirtualScrollData) => void
+  onSnapDebounced: ((e: VirtualScrollData) => void) & { cancel: () => void }
   currentSnapIndex?: number
 
   constructor(
@@ -94,6 +94,8 @@ export class Snap {
    */
   destroy() {
     this.lenis.off('virtual-scroll', this.onSnapDebounced)
+    // drop a pending snap
+    this.onSnapDebounced.cancel()
     window.removeEventListener('resize', this.onWindowResize)
     this.elements.forEach((element) => {
       element.destroy()
