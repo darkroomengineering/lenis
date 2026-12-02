@@ -285,10 +285,16 @@ export class Snap {
 
     let snapIndex: number | undefined
 
-    const prevSnapIndex = snaps.findLastIndex(({ value }) => value < scroll)
+    const isLock = this.options.type === 'lock'
+
+    // `lock` goes to the snap point past the page. The others go to the closest
+    // one, so the snap point the page is on counts as the previous one.
+    const prevSnapIndex = snaps.findLastIndex(({ value }) =>
+      isLock ? value < scroll : value <= scroll
+    )
     const nextSnapIndex = snaps.findIndex(({ value }) => value > scroll)
 
-    if (this.options.type === 'lock') {
+    if (isLock) {
       if (delta > 0) {
         snapIndex = nextSnapIndex
       } else if (delta < 0) {
@@ -316,6 +322,12 @@ export class Snap {
     const snap = snaps[snapIndex]!
 
     const distance = Math.abs(scroll - snap.value)
+
+    // already on it: nothing to snap to, but next() and previous() start from it
+    if (distance === 0 && this.lenis.targetScroll === snap.value) {
+      this.currentSnapIndex = snapIndex
+      return
+    }
 
     if (distance <= this.distanceThreshold) {
       this.goTo(snapIndex)
