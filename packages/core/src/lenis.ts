@@ -3,6 +3,12 @@ import { debounce } from '../../utils/debounce'
 import { Emitter } from '../../utils/emitter'
 import { Axis } from './axis'
 import { GesturesHandler } from './gestures-handler'
+import {
+  androidFling,
+  glide,
+  MIN_FLING_VELOCITY,
+  VelocityTracker,
+} from './inertia'
 import { clamp } from './maths'
 import { ScrollingBox } from './scrolling-box'
 import type {
@@ -53,6 +59,13 @@ export class Lenis {
   private _rafId: number | null = null
   private _isDragging = false // true while a mouse drag is scrolling (drag option)
   private _isDraggingSelection = false // true while a touch is dragging an iOS selection handle
+  private _isTouchStart = false // true until the first touchmove of a touch
+  private _isNativeTouch = false // true while a touch is left to the browser (pull to refresh, overscroll)
+  // release velocity of the held touch/drag, per axis
+  private readonly velocityTrackers = {
+    x: new VelocityTracker(),
+    y: new VelocityTracker(),
+  }
   // Safari shipped `scrollend` late — where it's missing, Lenis synthesizes one
   // on the native path so consumers get the event everywhere.
   private readonly supportsScrollend = 'onscrollend' in window
@@ -196,23 +209,16 @@ export class Lenis {
       },
       touch: {
         smooth: false,
-        lerp: 0.1,
         multiplier: 1,
-        inertia: 2,
-        ...defined(touch),
-        ...(this.isIOS &&
-          defined(
-            touch?.ios ?? {
-              inertia: 1.7,
-              lerp: 0.05,
-            }
-          )), // overwrite default values if iOS
+        // each platform's own release, see inertia.ts
+        physics: /android/i.test(navigator.userAgent) ? 'android' : 'ios',
+        decelerationRate: 0.998,
+        ...defined(touch), // overwrite default values
       },
       drag: {
         enabled: false,
         multiplier: 1,
-        inertia: 1.7,
-        lerp: 0.1,
+        decelerationRate: 0.998,
         ...defined(drag), // overwrite default values
       },
       programmatic: {
@@ -242,24 +248,6 @@ export class Lenis {
     ) {
       this.options.wheel.duration ??= 1
       this.options.wheel.easing ??= defaultEasing
-    }
-
-    // set default duration and easing if not provided
-    if (
-      this.options.touch?.duration !== undefined ||
-      this.options.touch?.easing !== undefined
-    ) {
-      this.options.touch.duration ??= 1
-      this.options.touch.easing ??= defaultEasing
-    }
-
-    // set default duration and easing if not provided
-    if (
-      this.options.drag?.duration !== undefined ||
-      this.options.drag?.easing !== undefined
-    ) {
-      this.options.drag.duration ??= 1
-      this.options.drag.easing ??= defaultEasing
     }
 
     this.scrollingBox = new ScrollingBox(
@@ -803,6 +791,13 @@ export class Lenis {
       deltaY *= this.options.drag.multiplier!
     }
 
+    if (event.type === 'touchstart' || event.type === 'pointerdown') {
+      this.velocityTrackers.x.reset(event.timeStamp)
+      this.velocityTrackers.y.reset(event.timeStamp)
+      this._isTouchStart = event.type === 'touchstart'
+      this._isNativeTouch = false
+    }
+
     const isClickOrTap = deltaX === 0 && deltaY === 0
 
     // touch: a tap stops the inertia; drag: grabbing the page stops the fling
@@ -879,8 +874,59 @@ export class Lenis {
 
     if (isUnknownGesture) return emitGesture(true)
 
+    // Route the gesture to its axes: in 2D, deltaX drives x and deltaY drives y
+    // (gestureOrientation has no effect); in single-axis mode gestureOrientation
+    // picks which delta drives the active axis.
+    let axes: { axis: Axis; delta: number }[]
+    if (this.options.orientation === 'both') {
+      axes = [
+        { axis: this.x, delta: deltaX },
+        { axis: this.y, delta: deltaY },
+      ]
+    } else {
+      let delta = deltaY
+      if (this.options.gestureOrientation === 'both') {
+        delta = Math.abs(deltaY) > Math.abs(deltaX) ? deltaY : deltaX
+      } else if (this.options.gestureOrientation === 'horizontal') {
+        delta = deltaX
+      }
+      axes = [{ axis: this.activeAxis, delta }]
+    }
+
+    // An axis "consumes" the gesture if it's scrollable AND mid-range or pushing
+    // further into the boundary in the delta's direction.
+    // Scroll values can be fractional while maxScroll derives from rounded values,
+    // so the end check needs a 1px threshold instead of strict equality (and native
+    // overscroll can push the value outside [0, maxScroll]).
+    // https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollHeight#determine_if_an_element_has_been_totally_scrolled
+    const consuming = ({ axis, delta }: { axis: Axis; delta: number }) => {
+      if (!axis.isScrollable) return false
+      const atStart = axis.rawScroll <= 0
+      const atEnd = axis.maxScroll - axis.rawScroll <= 1
+      // consume if the axis can scroll further in the delta's direction
+      if (delta > 0) return !atEnd
+      if (delta < 0) return !atStart
+      return !(atStart || atEnd)
+    }
+
+    // A touch that starts at an edge of the page and pulls away from it is
+    // left to the browser: pull to refresh, the rubber band on iOS, swipe
+    // navigation. The browser decides on the first touchmove whether it pans,
+    // so the touch stays native until the finger lifts.
+    if (event.type === 'touchmove' && this._isTouchStart) {
+      this._isTouchStart = false
+      this._isNativeTouch =
+        this.options.touch.smooth === true &&
+        this.options.overscroll &&
+        !this.options.infinite &&
+        this.options.wrapper === window &&
+        this.isScrollable &&
+        !this.isLocked &&
+        !axes.some(consuming)
+    }
+
     const isSmooth =
-      (this.options.touch.smooth && this.isTouch) ||
+      (this.options.touch.smooth && this.isTouch && !this._isNativeTouch) ||
       (this.options.wheel.smooth && this.isWheel) ||
       // drag gestures only arrive when enabled, and dragging is inherently smooth
       this.isDrag
@@ -924,55 +970,10 @@ export class Lenis {
       return
     }
 
-    // Route the gesture to its axes: in 2D, deltaX drives x and deltaY drives y
-    // (gestureOrientation has no effect); in single-axis mode gestureOrientation
-    // picks which delta drives the active axis.
-    let axes: { axis: Axis; delta: number }[]
-    if (this.options.orientation === 'both') {
-      axes = [
-        { axis: this.x, delta: deltaX },
-        { axis: this.y, delta: deltaY },
-      ]
-    } else {
-      let delta = deltaY
-      if (this.options.gestureOrientation === 'both') {
-        delta = Math.abs(deltaY) > Math.abs(deltaX) ? deltaY : deltaX
-      } else if (this.options.gestureOrientation === 'horizontal') {
-        delta = deltaX
-      }
-      axes = [{ axis: this.activeAxis, delta }]
-    }
-
-    // Release inertia: on touchend/pointerup the raw delta is replaced by a
-    // fling based on each driven axis's own velocity.
     const isRelease =
       event.type === 'touchend' ||
       event.type === 'pointerup' ||
       event.type === 'pointercancel'
-    const pointerOptions = this.isDrag ? this.options.drag : this.options.touch
-    if (isRelease) {
-      const inertia = pointerOptions.inertia!
-      for (const entry of axes) {
-        entry.delta =
-          Math.sign(entry.delta) * Math.abs(entry.axis.velocity) ** inertia
-      }
-    }
-
-    // An axis "consumes" the gesture if it's scrollable AND mid-range or pushing
-    // further into the boundary in the delta's direction.
-    // Scroll values can be fractional while maxScroll derives from rounded values,
-    // so the end check needs a 1px threshold instead of strict equality (and native
-    // overscroll can push the value outside [0, maxScroll]).
-    // https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollHeight#determine_if_an_element_has_been_totally_scrolled
-    const consuming = ({ axis, delta }: { axis: Axis; delta: number }) => {
-      if (!axis.isScrollable) return false
-      const atStart = axis.rawScroll <= 0
-      const atEnd = axis.maxScroll - axis.rawScroll <= 1
-      // consume if the axis can scroll further in the delta's direction
-      if (delta > 0) return !atEnd
-      if (delta < 0) return !atStart
-      return !(atStart || atEnd)
-    }
 
     if (
       !this.options.overscroll ||
@@ -987,19 +988,65 @@ export class Lenis {
       event.preventDefault()
     }
 
-    const pointerConfig = isRelease
+    if (isRelease) {
+      // The platform's own release. iOS (UIScrollView), and a mouse drag: under
+      // MIN_FLING_VELOCITY (both axes together) the scroll stops where the
+      // finger left it, otherwise each axis glides on its decay curve. Android:
+      // each axis flings on its Scroller's spline.
+      const physics = this.isDrag ? 'ios' : this.options.touch.physics!
+      const velocities = axes.map(({ axis }) =>
+        this.velocityTrackers[axis.axis].release(event.timeStamp, physics)
+      )
+      if (
+        this.prefersReducedMotion ||
+        (physics === 'ios' && Math.hypot(...velocities) < MIN_FLING_VELOCITY)
+      )
+        return
+
+      const { decelerationRate } = this.isDrag
+        ? this.options.drag
+        : this.options.touch
+      axes.forEach(({ axis }, i) => {
+        if (!axis.isScrollable) return
+        // the glide leaves from where the finger left the page: its last move
+        // may not have been drawn yet
+        axis.rawScroll = axis.rawTargetScroll
+        // no rubber-banding: the glide stops at the limit, still at speed
+        let room = Number.POSITIVE_INFINITY
+        if (!this.options.infinite) {
+          room =
+            velocities[i]! > 0
+              ? axis.maxScroll - axis.rawTargetScroll
+              : axis.rawTargetScroll
+        }
+        const fling =
+          physics === 'android'
+            ? androidFling(velocities[i]!, room)
+            : glide(velocities[i]!, decelerationRate!, room)
+        if (fling) {
+          this.scrollAxisTo(axis, axis.rawTargetScroll + fling.distance, {
+            programmatic: false,
+            duration: fling.duration,
+            easing: fling.easing,
+          })
+        }
+      })
+      return
+    }
+
+    if (!this.isWheel) {
+      for (const { axis, delta } of axes) {
+        this.velocityTrackers[axis.axis].add(delta, event.timeStamp)
+      }
+    }
+
+    const config = this.isWheel
       ? {
-          lerp: pointerOptions.lerp,
-          duration: pointerOptions.duration,
-          easing: pointerOptions.easing,
+          lerp: this.options.wheel.lerp,
+          duration: this.options.wheel.duration,
+          easing: this.options.wheel.easing,
         }
       : { lerp: 1 } // 1:1 finger/pointer tracking while the gesture is held
-    const wheelConfig = {
-      lerp: this.options.wheel.lerp,
-      duration: this.options.wheel.duration,
-      easing: this.options.wheel.easing,
-    }
-    const config = this.isWheel ? wheelConfig : pointerConfig
 
     // Drive each axis independently. The isScrollable/isLocked gate above covers
     // the instance; in 2D a non-scrollable axis still has to be skipped here.
@@ -1101,6 +1148,8 @@ export class Lenis {
     if (data.type === 'touch') {
       child.gesturesHandler.touchStart.x = this.gesturesHandler.touchStart.x
       child.gesturesHandler.touchStart.y = this.gesturesHandler.touchStart.y
+      child.velocityTrackers.x.reset(data.event.timeStamp)
+      child.velocityTrackers.y.reset(data.event.timeStamp)
     }
     child.onGesture(data)
   }
