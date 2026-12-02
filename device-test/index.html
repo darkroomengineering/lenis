@@ -14,9 +14,16 @@
   main { padding-top: 0 }
   .row { height: 100px; box-sizing: border-box; border-top: 1px solid #999; padding: 4px 8px; display: flex; justify-content: space-between }
   .row:nth-child(10n + 1) { background: #e6dfd0; border-top: 2px solid #111 }
+  /* scroll sync: the DOM draws the left half of each row's bar, the canvas the right half */
+  .row { position: relative }
+  /* 40px under the row's top edge: `top` counts from under the border */
+  .row::before { content: ''; position: absolute; left: 0; top: 39px; width: 50%; height: 20px; background: #f00 }
+  .row:nth-child(10n + 1)::before { top: 38px }
+  #sync { position: fixed; top: 0; right: 0; width: 50%; height: 100%; z-index: 1; pointer-events: none }
 </style>
 <header id="menubar"></header>
 <main id="rows"></main>
+<canvas id="sync"></canvas>
 <footer><div id="statusbar">…</div><div id="lastbar">flick the page: each gesture is measured and saved</div></footer>
 <script type="module">
   import { analyze } from './analyze.mjs'
@@ -144,6 +151,37 @@
     requestAnimationFrame(frame)
   }
 
+  // Scroll sync: a fixed canvas, like a WebGL layer, redrawn from the scroll value.
+  // The DOM draws the left half of each row's bar (red), the canvas the right half
+  // (blue). In sync they make one straight band; when the page scrolls without
+  // the main thread (native touch scroll), the blue half trails.
+  const canvas = document.getElementById('sync')
+  const ctx = canvas.getContext('2d')
+  const drawSync = (scroll) => {
+    const dpr = devicePixelRatio
+    const width = Math.round(canvas.clientWidth * dpr)
+    const height = Math.round(canvas.clientHeight * dpr)
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width
+      canvas.height = height
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight)
+    ctx.font = '12px ui-monospace, Menlo, monospace'
+    const y = scroll + overscrollNow()
+    for (let i = Math.max(0, Math.floor(y / 100) - 1); i < ROWS && i * 100 - y < canvas.clientHeight; i++) {
+      ctx.fillStyle = '#00f'
+      ctx.fillRect(0, i * 100 + 40 - y, canvas.clientWidth, 20)
+      ctx.fillStyle = '#111'
+      ctx.fillText(`canvas ${i * 100}`, 8, i * 100 + 76 - y)
+    }
+  }
+  if (window.lenis) {
+    // the way a WebGL scene follows Lenis: on its scroll event, same frame
+    window.lenis.on('scroll', () => drawSync(window.lenis.scroll))
+    drawSync(window.lenis.scroll)
+  }
+
   // recorded after Lenis's own listeners, so `defaultPrevented` is its answer
   const frames = [] // [time, scrollY]
   const touches = [] // [type, timeStamp, clientY, cancelable, defaultPrevented]
@@ -184,7 +222,7 @@
     })
     if (s.error) return
     count++
-    const text = `#${count} finger ${s.fingerV} px/ms → glide ${s.flingPx} px in ${(s.flingMs / 1000).toFixed(2)} s · rate ${s.fitRate ?? '–'}${interrupted ? ' · caught' : ''}`
+    const text = `#${count} finger ${s.fingerV} px/ms → glide ${s.flingPx} px in ${(s.flingMs / 1000).toFixed(2)} s · rate ${s.fitRate ?? '–'}${interrupted ? ' · caught' : ''}${window.lenis ? (g.nativeFrames ? ` · ${g.nativeFrames} frames scrolled by the browser` : ' · all frames by Lenis') : ''}`
     last.textContent = text
     fetch('/report', {
       method: 'POST',
@@ -197,6 +235,7 @@
         elastic: Boolean(q.get('elastic')),
         physics: physics ?? 'auto',
         build,
+        nativeFrames: window.lenis ? g.nativeFrames : null,
         interrupted,
         ...s,
         // the last touch events: [type, ms before the touchend, clientY]
@@ -213,7 +252,7 @@
     () => {
       finish(true)
       // the touchstart itself is already recorded by the listener above
-      gesture = { frame: frames.length, touch: touches.length - 1, end: null }
+      gesture = { frame: frames.length, touch: touches.length - 1, end: null, nativeFrames: 0 }
     },
     { passive: true }
   )
@@ -225,6 +264,7 @@
 
   let lastY = scrollY
   let lastChange = performance.now()
+  let wasOverscrolled = false
   const tick = (time) => {
     const y = scrollY + Math.round(overscrollNow())
     if (y !== lastY) {
@@ -232,6 +272,12 @@
       lastChange = time
     }
     if (frames.length < 20000) frames.push([Math.round(time * 10) / 10, y])
+    // the best a page can do without Lenis: redraw every frame from scrollY
+    if (!window.lenis) drawSync(scrollY)
+    else if (overscrollNow() !== 0 || wasOverscrolled) drawSync(window.lenis.scroll)
+    wasOverscrolled = overscrollNow() !== 0
+    // frames of this touch that the browser scrolled itself, not Lenis
+    if (gesture && window.lenis?.isScrolling === 'native') gesture.nativeFrames++
     status.textContent = `${build} · y ${Math.round(y)} / ${Math.round(max())} · ${
       window.lenis ? `lenis ${Math.round(window.lenis.scroll ?? 0)}` : 'no lenis'
     }`
