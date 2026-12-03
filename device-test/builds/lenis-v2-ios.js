@@ -782,6 +782,7 @@ function defined(options) {
 
 // packages/core/src/lenis.ts
 var defaultEasing = (t) => Math.min(1, 1.001 - 2 ** (-10 * t));
+var EDGE_SLOP = 4;
 var instancesRegistry = new WeakMap;
 var nestedVetoed = new WeakSet;
 
@@ -797,6 +798,7 @@ class Lenis {
   _isDraggingSelection = false;
   _isTouchStart = false;
   _isNativeTouch = false;
+  edgeTravel = { x: 0, y: 0 };
   velocityTrackers = {
     x: new VelocityTracker,
     y: new VelocityTracker
@@ -1179,6 +1181,7 @@ class Lenis {
       this.velocityTrackers.y.reset(event.timeStamp);
       this._isTouchStart = event.type === "touchstart";
       this._isNativeTouch = false;
+      this.edgeTravel.x = this.edgeTravel.y = 0;
     }
     const isClickOrTap = deltaX === 0 && deltaY === 0;
     const isTapToStop = (this.options.touch.smooth && this.isTouch && event.type === "touchstart" || this.isDrag && event.type === "pointerdown") && isClickOrTap && this.isScrollable && !this.isLocked;
@@ -1233,9 +1236,26 @@ class Lenis {
         return !atStart;
       return !(atStart || atEnd);
     };
-    if (event.type === "touchmove" && this._isTouchStart) {
+    if (event.type === "touchend" && this._isTouchStart) {
       this._isTouchStart = false;
-      this._isNativeTouch = this.options.touch.smooth === true && this.options.overscroll && !this.options.infinite && this.options.wrapper === window && this.isScrollable && !this.isLocked && !axes.some(consuming);
+      return emitGesture(true);
+    }
+    if (event.type === "touchmove" && this._isTouchStart) {
+      for (const entry of axes) {
+        this.edgeTravel[entry.axis.axis] += entry.delta;
+        entry.delta = this.edgeTravel[entry.axis.axis];
+      }
+      if (!(this.options.touch.smooth === true && this.options.overscroll && !this.options.infinite && this.options.wrapper === window && this.isScrollable && !this.isLocked) || axes.every(({ axis }) => consuming({ axis, delta: 1 }) && consuming({ axis, delta: -1 }))) {
+        this._isTouchStart = false;
+      } else if (event.cancelable && axes.every(({ delta }) => Math.abs(delta) < EDGE_SLOP)) {
+        return emitGesture(true);
+      } else {
+        this._isTouchStart = false;
+        this._isNativeTouch = !axes.some(consuming);
+      }
+    }
+    if (this.options.touch.smooth && event.type === "touchmove" && !event.cancelable) {
+      this._isNativeTouch = true;
     }
     const isSmooth = this.options.touch.smooth && this.isTouch && !this._isNativeTouch || this.options.wheel.smooth && this.isWheel || this.isDrag;
     const isNativePan = !isSmooth && event.type === "touchmove" && !event.cancelable;

@@ -438,6 +438,7 @@ class VirtualScroll {
 
 // packages/core/src/lenis.ts
 var defaultEasing = (t) => Math.min(1, 1.001 - 2 ** (-10 * t));
+var EDGE_SLOP = 4;
 var instancesRegistry = new WeakMap;
 
 class Lenis {
@@ -451,6 +452,7 @@ class Lenis {
   _isDraggingSelection = false;
   _isTouchStart = false;
   _isNativeTouch = false;
+  _edgeTravel = 0;
   nestedInstances = new Set;
   _nestedSweepFrame = 0;
   _adopter = null;
@@ -719,6 +721,7 @@ class Lenis {
       this.velocityTracker.reset(event.timeStamp);
       this._isTouchStart = true;
       this._isNativeTouch = false;
+      this._edgeTravel = 0;
     }
     const isClickOrTap = deltaX === 0 && deltaY === 0;
     const isTapToStop = this.options.syncTouch && isTouch && event.type === "touchstart" && isClickOrTap && !this.isStopped && !this.isLocked;
@@ -761,9 +764,26 @@ class Lenis {
     } else if (this.options.gestureOrientation === "horizontal") {
       delta = deltaX;
     }
-    if (event.type === "touchmove" && this._isTouchStart) {
+    if (event.type === "touchend" && this._isTouchStart) {
       this._isTouchStart = false;
-      this._isNativeTouch = this.options.syncTouch && this.options.overscroll && !this.options.infinite && this.options.wrapper === window && !this.isStopped && !this.isLocked && (delta < 0 ? this.actualScroll <= 0 : this.limit - this.actualScroll <= 1);
+      return;
+    }
+    if (event.type === "touchmove" && this._isTouchStart) {
+      const atStart = this.actualScroll <= 0;
+      const atEnd = this.limit - this.actualScroll <= 1;
+      this._edgeTravel += delta;
+      if (!(this.options.syncTouch && this.options.overscroll && !this.options.infinite && this.options.wrapper === window && !this.isStopped && !this.isLocked && (atStart || atEnd))) {
+        this._isTouchStart = false;
+      } else if (Math.abs(this._edgeTravel) < EDGE_SLOP && event.cancelable) {
+        return;
+      } else {
+        this._isTouchStart = false;
+        this._isNativeTouch = this._edgeTravel < 0 ? atStart : atEnd;
+        delta = this._edgeTravel;
+      }
+    }
+    if (this.options.syncTouch && event.type === "touchmove" && !event.cancelable) {
+      this._isNativeTouch = true;
     }
     const isSmooth = this.options.syncTouch && isTouch && !this._isNativeTouch || this.options.smoothWheel && isWheel;
     const isNativePan = !isSmooth && event.type === "touchmove" && !event.cancelable;
