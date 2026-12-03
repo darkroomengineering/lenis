@@ -28,12 +28,16 @@ const frame = () =>
 // Lenis reads `clientY` from the event itself when it has no `targetTouches`,
 // so a MouseEvent named like a touch event works in every browser, with or
 // without touch support.
-function touch(type: 'touchstart' | 'touchmove' | 'touchend', clientY: number) {
+function touch(
+  type: 'touchstart' | 'touchmove' | 'touchend',
+  clientY: number,
+  cancelable = true
+) {
   const event = new MouseEvent(type, {
     clientX: 100,
     clientY,
     bubbles: true,
-    cancelable: true,
+    cancelable,
   })
   content.dispatchEvent(event)
   return event
@@ -170,6 +174,48 @@ test('a pull from the top of the page is left to the browser', async () => {
   touch('touchstart', 300)
   expect(touch('touchmove', 280).defaultPrevented).toBe(true)
   touch('touchend', 280)
+})
+
+test('at the top, a first move that jitters the other way does not give the touch away', async () => {
+  lenis = new Lenis({ autoRaf: true, syncTouch: true })
+
+  touch('touchstart', 300)
+  // 2px down, like a pull: too small to tell, left alone
+  expect(touch('touchmove', 302).defaultPrevented).toBe(false)
+  expect(lenis.targetScroll).toBe(0)
+  // then up: a scroll down, Lenis takes it from where the touch started
+  expect(touch('touchmove', 280).defaultPrevented).toBe(true)
+  expect(lenis.targetScroll).toBe(20)
+  expect(touch('touchmove', 260).defaultPrevented).toBe(true)
+  await frame()
+  await frame()
+  expect(window.scrollY).toBe(40)
+  touch('touchend', 260)
+})
+
+test('a touch lifted before it went either way is left alone', () => {
+  lenis = new Lenis({ autoRaf: true, syncTouch: true })
+
+  touch('touchstart', 300)
+  expect(touch('touchmove', 302).defaultPrevented).toBe(false)
+  // not prevented: the click that follows a tap still fires
+  expect(touch('touchend', 302).defaultPrevented).toBe(false)
+  expect(lenis.targetScroll).toBe(0)
+})
+
+test("a touchmove that cannot be cancelled is the browser's pan", async () => {
+  lenis = new Lenis({ autoRaf: true, syncTouch: true })
+  window.scrollTo(0, 1000)
+  await frame()
+
+  touch('touchstart', 300)
+  touch('touchmove', 280, false)
+  touch('touchmove', 260, false)
+  // Lenis does not scroll on top of the browser, and does not fling
+  expect(lenis.targetScroll).toBe(1000)
+  touch('touchend', 260)
+  await frame()
+  expect(lenis.targetScroll).toBe(1000)
 })
 
 test('with overscroll: false, Lenis keeps the pull from the top', () => {

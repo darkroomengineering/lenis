@@ -33,6 +33,12 @@ import { VirtualScroll } from './virtual-scroll'
 type OptionalPick<T, F extends keyof T> = Omit<T, F> & Partial<Pick<T, F>>
 
 const defaultEasing = (t: number) => Math.min(1, 1.001 - 2 ** (-10 * t))
+/**
+ * A touch that starts at a page edge is Lenis's or the browser's once it has
+ * moved this far (px). Under what browsers wait before they pan (10px on iOS,
+ * more on Android), over the jitter of a finger that lands.
+ */
+const EDGE_SLOP = 4
 
 // Every live instance keyed by its root element: the lookup behind `Lenis.get`
 // and the guard that keeps `allowNestedScroll: 'smooth'` from adopting an
@@ -50,6 +56,7 @@ export class Lenis {
   private _isDraggingSelection = false // true while a touch is dragging an iOS selection handle
   private _isTouchStart = false // true until the first touchmove of a touch
   private _isNativeTouch = false // true while a touch is left to the browser (pull to refresh, overscroll)
+  private _edgeTravel = 0 // px a touch that started at a page edge has moved, until its side is chosen
   // Instances adopted via `allowNestedScroll: 'smooth'`, advanced by this instance's raf
   private readonly nestedInstances = new Set<Lenis>()
   private _nestedSweepFrame = 0 // frame counter gating the disconnect sweep
@@ -528,6 +535,7 @@ export class Lenis {
       this.velocityTracker.reset(event.timeStamp)
       this._isTouchStart = true
       this._isNativeTouch = false
+      this._edgeTravel = 0
     }
 
     const isClickOrTap = deltaX === 0 && deltaY === 0
@@ -642,20 +650,48 @@ export class Lenis {
 
     // A touch that starts at an edge of the page and pulls away from it is
     // left to the browser: pull to refresh, the rubber band on iOS, swipe
-    // navigation. The browser decides on the first touchmove whether it pans,
-    // so the touch stays native until the finger lifts.
-    if (event.type === 'touchmove' && this._isTouchStart) {
+    // navigation. Once the browser pans, the touch is its own until the finger
+    // lifts, so the side is chosen once: after EDGE_SLOP px of travel, because
+    // the first touchmove can be a jitter the other way. Until then the moves
+    // go by untouched, and the browser doesn't pan within its own, larger slop.
+    if (event.type === 'touchend' && this._isTouchStart) {
+      // lifted before it went either way: nothing moved, nothing to release
       this._isTouchStart = false
-      this._isNativeTouch =
-        this.options.syncTouch &&
-        this.options.overscroll &&
-        !this.options.infinite &&
-        this.options.wrapper === window &&
-        !this.isStopped &&
-        !this.isLocked &&
-        (delta < 0
-          ? this.actualScroll <= 0
-          : this.limit - this.actualScroll <= 1)
+      return
+    }
+    if (event.type === 'touchmove' && this._isTouchStart) {
+      const atStart = this.actualScroll <= 0
+      const atEnd = this.limit - this.actualScroll <= 1
+      this._edgeTravel += delta
+      if (
+        !(
+          this.options.syncTouch &&
+          this.options.overscroll &&
+          !this.options.infinite &&
+          this.options.wrapper === window &&
+          !this.isStopped &&
+          !this.isLocked &&
+          (atStart || atEnd)
+        )
+      ) {
+        this._isTouchStart = false
+      } else if (Math.abs(this._edgeTravel) < EDGE_SLOP && event.cancelable) {
+        return
+      } else {
+        this._isTouchStart = false
+        this._isNativeTouch = this._edgeTravel < 0 ? atStart : atEnd
+        // Lenis takes the touch from where it started
+        delta = this._edgeTravel
+      }
+    }
+
+    // a touchmove that can't be cancelled is a pan the browser already started
+    if (
+      this.options.syncTouch &&
+      event.type === 'touchmove' &&
+      !event.cancelable
+    ) {
+      this._isNativeTouch = true
     }
 
     const isSmooth =
