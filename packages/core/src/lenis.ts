@@ -39,6 +39,15 @@ const defaultEasing = (t: number) => Math.min(1, 1.001 - 2 ** (-10 * t))
  * more on Android), over the jitter of a finger that lands.
  */
 const EDGE_SLOP = 4
+/**
+ * What is written to scroll the window to its top. On iOS before 27, Safari
+ * does not move the page for a write of 0 that starts closer to the top than
+ * its top inset (47px on an iPhone 16e): the page reads 0 and the screen stays
+ * where the frame before left it, until the next scroll. That is where a glide
+ * cut by the top of the page ends. A position past the top is clamped to 0 by
+ * every browser, and that write does land.
+ */
+const PAST_TOP = -1
 
 // Every live instance keyed by its root element: the lookup behind `Lenis.get`
 // and the guard that keeps `allowNestedScroll: 'smooth'` from adopting an
@@ -408,7 +417,10 @@ export class Lenis {
     if (this.isHorizontal) {
       this.options.wrapper.scrollTo({ left: scroll, behavior: 'instant' })
     } else {
-      this.options.wrapper.scrollTo({ top: scroll, behavior: 'instant' })
+      this.options.wrapper.scrollTo({
+        top: scroll < 1 && this.options.wrapper === window ? PAST_TOP : scroll,
+        behavior: 'instant',
+      })
     }
   }
 
@@ -1522,9 +1534,15 @@ export class Lenis {
     // it has to be this way because of DOCTYPE declaration
     const wrapper = this.options.wrapper as Window | HTMLElement
 
-    return this.isHorizontal
-      ? ((wrapper as Window).scrollX ?? (wrapper as HTMLElement).scrollLeft)
-      : ((wrapper as Window).scrollY ?? (wrapper as HTMLElement).scrollTop)
+    if (this.isHorizontal) {
+      return (wrapper as Window).scrollX ?? (wrapper as HTMLElement).scrollLeft
+    }
+
+    const scroll =
+      (wrapper as Window).scrollY ?? (wrapper as HTMLElement).scrollTop
+
+    // iOS reads PAST_TOP back for a frame or two before it settles on 0
+    return scroll < 0 && scroll >= PAST_TOP ? 0 : scroll
   }
 
   /**

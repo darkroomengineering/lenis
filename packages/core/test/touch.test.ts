@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'vite-plus/test'
+import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 
 import Lenis from '../index'
 import { androidFling, glide, VelocityTracker } from '../src/inertia'
@@ -316,4 +316,46 @@ test('the Android fling is its Scroller: distance, duration and spline', () => {
   // under 50px/s there is no fling, and 8000px/s is the cap
   expect(androidFling(0.04)).toBeUndefined()
   expect(androidFling(20)!.distance).toBe(androidFling(8)!.distance)
+})
+
+// On iOS before 27, a write of 0 from less than Safari's top inset away does
+// not move the page: it reads 0 and the screen stays short of the top.
+test('the top of the page is written as a position past it', async () => {
+  window.scrollTo(0, 300)
+  lenis = new Lenis({ autoRaf: true, syncTouch: true })
+
+  const tops: number[] = []
+  const scrollTo = window.scrollTo.bind(window)
+  window.scrollTo = ((options: ScrollToOptions) => {
+    tops.push(options.top as number)
+    scrollTo(options)
+  }) as typeof window.scrollTo
+
+  try {
+    lenis.scrollTo(100, { immediate: true })
+    lenis.scrollTo(0, { immediate: true })
+  } finally {
+    window.scrollTo = scrollTo
+  }
+
+  expect(tops).toEqual([100, -1])
+  expect(window.scrollY).toBe(0)
+  expect(lenis.scroll).toBe(0)
+})
+
+test('a position past the top that reads back is the top', () => {
+  lenis = new Lenis({ autoRaf: true, syncTouch: true })
+
+  const scrollY = vi.spyOn(window, 'scrollY', 'get')
+  try {
+    // what iOS reads for a frame or two after that write
+    scrollY.mockReturnValue(-1)
+    expect(lenis.actualScroll).toBe(0)
+
+    // Safari's rubber band is still read as it is
+    scrollY.mockReturnValue(-40)
+    expect(lenis.actualScroll).toBe(-40)
+  } finally {
+    scrollY.mockRestore()
+  }
 })
