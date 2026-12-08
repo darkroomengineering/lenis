@@ -1,7 +1,7 @@
 import { version } from '../../../package.json'
 import { debounce } from '../../utils/debounce'
 import { Emitter } from '../../utils/emitter'
-import { Axis } from './axis'
+import { Axis, writtenTop } from './axis'
 import { GesturesHandler } from './gestures-handler'
 import {
   androidFling,
@@ -1729,7 +1729,9 @@ export class Lenis {
       behavior: 'instant',
     }
     if (this.options.orientation !== 'vertical') opts.left = this.x.scroll
-    if (this.options.orientation !== 'horizontal') opts.top = this.y.scroll
+    if (this.options.orientation !== 'horizontal') {
+      opts.top = writtenTop(this.options.wrapper, this.y.scroll)
+    }
     this.options.wrapper.scrollTo(opts)
   }
 

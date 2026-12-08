@@ -4,6 +4,21 @@ import type { ScrollingBox } from './scrolling-box'
 import type { ScrollToOptions } from './types'
 
 /**
+ * What is written to scroll the window to its top. On iOS before 27, Safari
+ * does not move the page for a write of 0 that starts closer to the top than
+ * its top inset (47px on an iPhone 16e): the page reads 0 and the screen stays
+ * where the frame before left it, until the next scroll. That is where a glide
+ * cut by the top of the page ends. A position past the top is clamped to 0 by
+ * every browser, and that write does land.
+ */
+const PAST_TOP = -1
+
+/** The `top` to write to `wrapper` for the scroll value `value`. */
+export function writtenTop(wrapper: Window | Element, value: number) {
+  return value < 1 && wrapper === window ? PAST_TOP : value
+}
+
+/**
  * What an axis needs from its owner: `Lenis`, or any host with the same three
  * members (`lenis/sync` drives one axis from a fixed wrapper).
  */
@@ -90,10 +105,11 @@ export class Axis {
 
   /** Write a scroll value to the wrapper for this axis (bypasses `scroll-behavior`). */
   setScroll(value: number) {
-    this.lenis.options.wrapper.scrollTo(
+    const { wrapper } = this.lenis.options
+    wrapper.scrollTo(
       this.axis === 'x'
         ? { left: value, behavior: 'instant' }
-        : { top: value, behavior: 'instant' }
+        : { top: writtenTop(wrapper, value), behavior: 'instant' }
     )
   }
 
@@ -106,9 +122,15 @@ export class Axis {
   get actualScroll() {
     const wrapper = this.lenis.options.wrapper as Window | HTMLElement
 
-    return this.axis === 'x'
-      ? ((wrapper as Window).scrollX ?? (wrapper as HTMLElement).scrollLeft)
-      : ((wrapper as Window).scrollY ?? (wrapper as HTMLElement).scrollTop)
+    if (this.axis === 'x') {
+      return (wrapper as Window).scrollX ?? (wrapper as HTMLElement).scrollLeft
+    }
+
+    const scroll =
+      (wrapper as Window).scrollY ?? (wrapper as HTMLElement).scrollTop
+
+    // iOS reads PAST_TOP back for a frame or two before it settles on 0
+    return scroll < 0 && scroll >= PAST_TOP ? 0 : scroll
   }
 
   /**
