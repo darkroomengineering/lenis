@@ -43,6 +43,8 @@ const defaultEasing = (t: number) => Math.min(1, 1.001 - 2 ** (-10 * t))
  * more on Android), over the jitter of a finger that lands.
  */
 const EDGE_SLOP = 4
+// frames a resting position is watched for after an animation ends
+const HOLD_FRAMES = 4
 
 // Every live instance keyed by its root element — the double-adoption guard
 // for `nested.mode: 'smooth'` and the lookup behind `Lenis.get`.
@@ -58,6 +60,11 @@ export class Lenis {
   /** The lock of a `scrollTo({ lock: true })`, held until that scroll ends or is interrupted. Kept apart from the manual lock so that neither releases the other. */
   private _scrollToLocked = false
   private _preventNextNativeScrollEvent = false
+  // per axis, the animation that just ended: where it came from and where it rests
+  private readonly _held: {
+    x?: { from: number; to: number }
+    y?: { from: number; to: number }
+  } = {}
   /** True once a native scroll event arrived during the current `'native'` phase. A gesture alone starts that phase too, and may never scroll the page (at a limit, cancelled). */
   private _hasNativeScrolled = false
   /** Pending frame for a scrollend dispatch — one per frame at most. @see {@link scheduleScrollendEvent} */
@@ -334,6 +341,7 @@ export class Lenis {
    * Destroy the lenis instance, remove all event listeners and clean up the class name
    */
   destroy() {
+    this._held.x = this._held.y = undefined
     // adopted instances live and die with their adopter
     for (const child of this.nestedInstances) {
       child.destroy()
@@ -748,6 +756,9 @@ export class Lenis {
   // ─── gesture pipeline ───
 
   private onGesture = (_data: GestureData) => {
+    // the user is on the page again: its position is theirs
+    this._held.x = this._held.y = undefined
+
     // return = false -> stop execution
     // return modified data -> modify the data and continue execution
     const data = this.options.onGesture?.(_data, this) ?? _data
@@ -1295,6 +1306,9 @@ export class Lenis {
   }
 
   private onNativeScroll = () => {
+    // the browser put an older position back: not a scroll to follow
+    if (this.restoreHeldScroll()) return
+
     if (this._preventNextNativeScrollEvent) {
       this._preventNextNativeScrollEvent = false
       return
@@ -1365,6 +1379,7 @@ export class Lenis {
 
   private internalReset() {
     this.debouncedNativeScrollReset.cancel()
+    this._held.x = this._held.y = undefined
 
     // A reset interrupts any in-flight `scrollTo` — release its operation lock
     // (a manual `lock()` survives; only the scrollTo-scoped lock is dropped).
@@ -1610,6 +1625,9 @@ export class Lenis {
       onCancel,
     }: ScrollToOptions & { onCancel?: () => void } = {}
   ) {
+    // a new scroll: the last one's resting position is no longer watched
+    this._held[axis.axis] = undefined
+
     if (this.prefersReducedMotion) {
       if (programmatic) {
         // jump cut instead of animation
@@ -1673,6 +1691,8 @@ export class Lenis {
       duration = 1
     }
 
+    const from = axis.rawScroll
+
     axis.animate.fromTo(axis.rawScroll, target, {
       duration,
       easing,
@@ -1703,6 +1723,7 @@ export class Lenis {
           // frame's position, which Safari floors, so it stops 1px short.
           axis.setScroll(axis.scroll)
           axis.reset()
+          this.holdScroll(axis, from)
           if (!this.isAnyAxisAnimating) this.isScrolling = false
           this.emit()
           onComplete?.(this)
@@ -1763,6 +1784,68 @@ export class Lenis {
         },
       })
     )
+  }
+
+  /**
+   * On iOS a scroll position set from JavaScript goes through another process,
+   * and an older position that process still had in flight can come back and
+   * replace it (https://bugs.webkit.org/show_bug.cgi?id=236312). While Lenis
+   * animates, the next frame writes over it. After the last frame nothing
+   * does, and the page rests short of where Lenis is: by a frame of travel
+   * when the scroll stopped at speed, like a glide cut by the end of the page.
+   * So the resting position is watched for a few frames, and written again
+   * when the page fell back along the way it came.
+   */
+  private holdScroll(axis: Axis, from: number) {
+    const held = { from, to: axis.rawScroll }
+    // an infinite scroll's own position is not the page's
+    if (held.from === held.to || this.options.infinite) return
+    this._held[axis.axis] = held
+
+    let frames = HOLD_FRAMES
+    const watch = () => {
+      if (this._held[axis.axis] !== held) return
+      if (frames-- > 0) {
+        this.restoreHeldScroll()
+        requestAnimationFrame(watch)
+        return
+      }
+      this._held[axis.axis] = undefined
+      // the browser kept its own position after all: Lenis follows it, so
+      // what is drawn from Lenis matches the page
+      if (
+        !axis.animate.isRunning &&
+        Math.abs(axis.actualScroll - axis.rawScroll) > 1
+      ) {
+        axis.rawScroll =
+          axis.rawLastScroll =
+          axis.rawTargetScroll =
+            axis.actualScroll
+        this.emit()
+      }
+    }
+    requestAnimationFrame(watch)
+  }
+
+  /** Write the held positions again where the page fell back from them. */
+  private restoreHeldScroll() {
+    let restored = false
+    for (const axis of [this.x, this.y]) {
+      const held = this._held[axis.axis]
+      if (!held || axis.animate.isRunning) continue
+
+      // between where the animation started and where it ended
+      const behind = (axis.actualScroll - held.to) / (held.from - held.to)
+      if (
+        behind > 0 &&
+        behind <= 1 &&
+        Math.abs(axis.actualScroll - held.to) > 1
+      ) {
+        axis.setScroll(held.to)
+        restored = true
+      }
+    }
+    return restored
   }
 
   private preventNextNativeScrollEvent() {
