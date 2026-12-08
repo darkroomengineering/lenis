@@ -1247,11 +1247,13 @@ class Lenis {
       }
       if (!(this.options.touch.smooth === true && this.options.overscroll && !this.options.infinite && this.options.wrapper === window && this.isScrollable && !this.isLocked) || axes.every(({ axis }) => consuming({ axis, delta: 1 }) && consuming({ axis, delta: -1 }))) {
         this._isTouchStart = false;
+      } else if (axes.some(consuming)) {
+        this._isTouchStart = false;
       } else if (event.cancelable && axes.every(({ delta }) => Math.abs(delta) < EDGE_SLOP)) {
         return emitGesture(true);
       } else {
         this._isTouchStart = false;
-        this._isNativeTouch = !axes.some(consuming);
+        this._isNativeTouch = true;
       }
     }
     if (this.options.touch.smooth && event.type === "touchmove" && !event.cancelable) {

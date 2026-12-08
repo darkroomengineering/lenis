@@ -774,11 +774,13 @@ class Lenis {
       this._edgeTravel += delta;
       if (!(this.options.syncTouch && this.options.overscroll && !this.options.infinite && this.options.wrapper === window && !this.isStopped && !this.isLocked && (atStart || atEnd))) {
         this._isTouchStart = false;
-      } else if (Math.abs(this._edgeTravel) < EDGE_SLOP && event.cancelable) {
-        return;
       } else {
+        const isAway = this._edgeTravel < 0 ? atStart : atEnd;
+        if (event.cancelable && (this._edgeTravel === 0 || isAway && Math.abs(this._edgeTravel) < EDGE_SLOP)) {
+          return;
+        }
         this._isTouchStart = false;
-        this._isNativeTouch = this._edgeTravel < 0 ? atStart : atEnd;
+        this._isNativeTouch = isAway;
         delta = this._edgeTravel;
       }
     }

@@ -259,7 +259,7 @@
     'Drag, hold still for a moment, then lift. Does the page stay where you left it?',
     'Flick hard, then touch the page while it moves. Does it stop at once, and does a new flick take off right away?',
     'Go to the very top and pull down. Same as in <i>native</i> (stretch, reload)?',
-    'At the very top, flick to scroll down, ten times, carelessly, as you would with a thumb. Does the page follow every time, with the bars in one piece?',
+    'At the very top, scroll down ten times, carelessly, as you would with a thumb: some quick flicks, some slow drags. Does the page follow every time, with the bars in one piece?',
     'Flick hard into the top of the page, then scroll to the end and flick hard into the bottom. Do the bars stay in one piece when the page hits the edge?',
     'Tap <i>elastic</i> at the top (a bounce at the edges, still a prototype) and repeat the previous step. Does the bounce look like the native one, bars in one piece?',
   ]
@@ -350,7 +350,7 @@
     const text = `#${count} finger ${s.fingerV} px/ms → glide ${s.flingPx} px in ${(s.flingMs / 1000).toFixed(2)} s · rate ${s.fitRate ?? '–'}${interrupted ? ' · caught' : ''}${window.lenis ? (g.nativeFrames ? ` · ${g.nativeFrames} frames scrolled by the browser` : ' · all frames by Lenis') : ''}`
     last.textContent = text
     remember(
-      `#${count} ${build}${q.get('elastic') ? '+elastic' : ''}${physics ? `/${physics}` : ''} · finger ${s.fingerV} px/ms · glide ${s.flingPx}px ${s.flingMs}ms · rate ${s.fitRate ?? '-'}${interrupted ? ' · caught' : ''} · browser frames ${window.lenis ? g.nativeFrames : '-'} · y ${s.yStart}>${s.yFinal} [${s.minY}..${s.maxY}] of ${Math.round(s.max)} · moves ${s.moves}/${s.prevented} prevented/${s.notCancelable} not cancelable`
+      `#${count} ${build}${q.get('elastic') ? '+elastic' : ''}${physics ? `/${physics}` : ''} · finger ${s.fingerV} px/ms · glide ${s.flingPx}px ${s.flingMs}ms · rate ${s.fitRate ?? '-'}${interrupted ? ' · caught' : ''} · browser frames ${window.lenis ? g.nativeFrames : '-'} · y ${s.yStart}>${s.yFinal} [${s.minY}..${s.maxY}] of ${Math.round(s.max)}${window.lenis ? ` · lenis ${Math.round(window.lenis.scroll ?? 0)}` : ''} · moves ${s.moves}/${s.prevented} prevented/${s.notCancelable} not cancelable`
     )
     fetch('/report', {
       method: 'POST',

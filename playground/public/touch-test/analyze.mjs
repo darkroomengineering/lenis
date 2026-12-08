@@ -137,4 +137,6 @@ export const GESTURES = {
   'pull-bottom': { path: [[500, 0], [300, 300]], hold: 400, fromEnd: 0 },
   // at the top, a finger that lands with a 3px move downwards, then scrolls down: Lenis keeps it
   'jitter-top': { path: [[400, 0], [403, 30], [220, 120]], start: 0 },
+  // at the top, a drag down the page that starts slowly: Lenis takes it from the first move
+  'slow-top': { path: [[500, 0], [497, 100], [300, 900]], start: 0 },
 }
