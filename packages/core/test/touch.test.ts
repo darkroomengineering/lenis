@@ -85,9 +85,12 @@ test('a flick glides on the iOS deceleration curve', async () => {
   const expected = 160 + (fling.distance * (1 - 0.998 ** elapsed)) / 0.99
   expect(Math.abs(window.scrollY - expected)).toBeLessThan(40)
 
+  // within a pixel: browsers round scrollY differently (Firefox keeps fractions)
   await expect
-    .poll(() => window.scrollY, { timeout: 6000 })
-    .toBe(Math.round(lenis.targetScroll))
+    .poll(() => Math.abs(window.scrollY - lenis!.targetScroll), {
+      timeout: 6000,
+    })
+    .toBeLessThan(1)
   await expect.poll(() => lenis?.isScrolling, { timeout: 2000 }).toBe(false)
 })
 
@@ -107,9 +110,12 @@ test("on Android, a flick flings on Android's own curve", async () => {
   expect(fling.distance).toBeLessThan(500)
   expect(lenis.targetScroll).toBeCloseTo(160 + fling.distance, 6)
 
+  // within a pixel: browsers round scrollY differently (Firefox keeps fractions)
   await expect
-    .poll(() => window.scrollY, { timeout: 3000 })
-    .toBe(Math.round(lenis.targetScroll))
+    .poll(() => Math.abs(window.scrollY - lenis!.targetScroll), {
+      timeout: 3000,
+    })
+    .toBeLessThan(1)
   await expect.poll(() => lenis?.isScrolling, { timeout: 2000 }).toBe(false)
 })
 
