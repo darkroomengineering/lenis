@@ -124,8 +124,18 @@ class Animate {
 
 // packages/core/src/axis.ts
 var PAST_TOP = -1;
+var wroteTop = false;
 function writtenTop(wrapper, value) {
-  return value < 1 && wrapper === window ? PAST_TOP : value;
+  if (wrapper !== window)
+    return value;
+  if (value >= 1) {
+    wroteTop = false;
+    return value;
+  }
+  if (wroteTop && window.scrollY <= 0)
+    return;
+  wroteTop = true;
+  return PAST_TOP;
 }
 
 class Axis {
@@ -156,7 +166,13 @@ class Axis {
   }
   setScroll(value) {
     const { wrapper } = this.lenis.options;
-    wrapper.scrollTo(this.axis === "x" ? { left: value, behavior: "instant" } : { top: writtenTop(wrapper, value), behavior: "instant" });
+    if (this.axis === "x") {
+      wrapper.scrollTo({ left: value, behavior: "instant" });
+      return;
+    }
+    const top = writtenTop(wrapper, value);
+    if (top !== undefined)
+      wrapper.scrollTo({ top, behavior: "instant" });
   }
   get actualScroll() {
     const wrapper = this.lenis.options.wrapper;
@@ -1713,8 +1729,12 @@ class Lenis {
     if (this.options.orientation !== "vertical")
       opts.left = this.x.scroll;
     if (this.options.orientation !== "horizontal") {
-      opts.top = writtenTop(this.options.wrapper, this.y.scroll);
+      const top = writtenTop(this.options.wrapper, this.y.scroll);
+      if (top !== undefined)
+        opts.top = top;
     }
+    if (opts.left === undefined && opts.top === undefined)
+      return;
     this.options.wrapper.scrollTo(opts);
   }
   scheduleScrollendEvent() {

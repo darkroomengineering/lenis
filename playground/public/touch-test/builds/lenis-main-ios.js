@@ -461,6 +461,7 @@ class Lenis {
   isTouching;
   isIos;
   isAndroid;
+  _wroteTop = false;
   time = 0;
   userData = {};
   lastVelocity = 0;
@@ -646,14 +647,20 @@ class Lenis {
     }
   };
   setScroll(scroll) {
+    const { wrapper } = this.options;
     if (this.isHorizontal) {
-      this.options.wrapper.scrollTo({ left: scroll, behavior: "instant" });
-    } else {
-      this.options.wrapper.scrollTo({
-        top: scroll < 1 && this.options.wrapper === window ? PAST_TOP : scroll,
-        behavior: "instant"
-      });
+      wrapper.scrollTo({ left: scroll, behavior: "instant" });
+      return;
     }
+    if (scroll < 1 && wrapper === window) {
+      if (this._wroteTop && window.scrollY <= 0)
+        return;
+      this._wroteTop = true;
+      wrapper.scrollTo({ top: PAST_TOP, behavior: "instant" });
+      return;
+    }
+    this._wroteTop = false;
+    wrapper.scrollTo({ top: scroll, behavior: "instant" });
   }
   onClick = (event) => {
     const path = event.composedPath();
