@@ -182,6 +182,20 @@ test('a pull from the top of the page is left to the browser', async () => {
   touch('touchend', 280)
 })
 
+test('a pull past the bottom of the page stays with Lenis', async () => {
+  lenis = new Lenis({ autoRaf: true, syncTouch: true })
+  lenis.scrollTo(lenis.limit, { immediate: true })
+
+  // no pull to refresh down there, and the rubber band would move the page
+  // without Lenis
+  touch('touchstart', 300)
+  expect(touch('touchmove', 280).defaultPrevented).toBe(true)
+  expect(touch('touchmove', 260).defaultPrevented).toBe(true)
+  touch('touchend', 260)
+
+  expect(lenis.scroll).toBe(lenis.limit)
+})
+
 test('at the top, a first move that jitters the other way does not give the touch away', async () => {
   lenis = new Lenis({ autoRaf: true, syncTouch: true })
 

@@ -672,9 +672,9 @@ export class Lenis {
       delta = deltaX
     }
 
-    // A touch that starts at an edge of the page and pulls away from it is
-    // left to the browser: pull to refresh, the rubber band on iOS, swipe
-    // navigation. Once the browser pans, the touch is its own until the finger
+    // A touch that starts at the top of the page and pulls down, or at either
+    // end of a horizontal page and pulls past it, is left to the browser: pull
+    // to refresh, the rubber band on iOS, swipe navigation. Once the browser pans, the touch is its own until the finger
     // lifts, so the side is chosen once. Into the page, Lenis takes it on the
     // first move: a move left alone lets the browser start its pan, and a slow
     // drag would be the browser's. Past the edge, the browser gets it after
@@ -698,7 +698,9 @@ export class Lenis {
           this.options.wrapper === window &&
           !this.isStopped &&
           !this.isLocked &&
-          (atStart || atEnd)
+          // the end of a vertical page has nothing of the browser's to leave
+          // the touch to, only a rubber band that moves the page without Lenis
+          (atStart || (atEnd && this.isHorizontal))
         )
       ) {
         this._isTouchStart = false
