@@ -22,15 +22,21 @@
   #sync { position: fixed; top: 0; right: 0; width: 50%; height: 100%; z-index: 1; pointer-events: none }
   #panel { position: fixed; inset: 0; z-index: 3; background: #111; color: #fff; padding: 12px; overflow: auto; display: none }
   #panel.on { display: block }
+  #panel { font: 15px/1.4 system-ui, sans-serif; -webkit-overflow-scrolling: touch }
+  #panel h3 { margin: 0 0 8px }
+  #panel i { font-style: normal; color: #ff98a2; font-family: ui-monospace, Menlo, monospace }
   #panel textarea { width: 100%; height: 45vh; box-sizing: border-box; font: 11px/1.3 ui-monospace, Menlo, monospace }
-  #panel button { font: inherit; padding: 8px 10px; margin: 8px 8px 0 0 }
-  #panel li { margin-bottom: 8px }
+  #panel textarea#notes { height: 90px; font: 15px/1.4 system-ui, sans-serif }
+  #panel button { font: inherit; padding: 8px 12px; margin: 8px 8px 0 0; border-radius: 4px; border: 1px solid #666; background: #222; color: #fff }
+  #panel button.on { background: #ff98a2; color: #111; border-color: #ff98a2 }
+  #panel #closepanel { background: #fff; color: #111 }
+  #panel li { margin-bottom: 12px }
 </style>
 <header id="menubar"></header>
 <main id="rows"></main>
 <canvas id="sync"></canvas>
 <div id="panel" data-lenis-prevent></div>
-<footer><div id="statusbar">…</div><div id="lastbar">flick the page: each gesture is measured and saved</div></footer>
+<footer><div id="statusbar">…</div><div id="lastbar">tap "how to test" at the top for the steps · every touch is measured</div></footer>
 <script type="module">
   import { analyze } from './analyze.mjs'
 
@@ -50,7 +56,7 @@
     (b) => `<a class="${b === build ? 'on' : ''}" href="?build=${b}">${b}</a>`
   ).join('') + (build === 'native' ? '' : `<a class="${q.get('elastic') ? 'on' : ''}" href="?build=${build}${q.get('elastic') ? '' : '&elastic=1'}">elastic</a>`)
     // v2-ios picks the platform's physics; these force one
-    + '<a href="#" id="resultsbutton">results</a><a href="#" id="helpbutton">help</a>'
+    + '<a href="#" id="helpbutton">how to test</a><a href="#" id="resultsbutton">results</a>'
     + (build === 'v2-ios' ? ['ios', 'android'].map((p) => `<a class="${physics === p ? 'on' : ''}" href="?build=${build}${physics === p ? '' : `&physics=${p}`}">${p}</a>`).join('') : '')
 
   content.innerHTML = Array.from(
@@ -227,40 +233,100 @@
     } catch {}
   }
   const panel = document.getElementById('panel')
-  const show = (html) => {
-    panel.innerHTML = `${html}<p><button id="closepanel">close</button></p>`
+  const read = (key, fallback) => {
+    try {
+      return JSON.parse(localStorage[key] ?? fallback)
+    } catch {
+      return JSON.parse(fallback)
+    }
+  }
+  const write = (key, value) => {
+    try {
+      localStorage[key] = JSON.stringify(value)
+    } catch {}
+  }
+  const show = (html, closeLabel = 'close') => {
+    panel.innerHTML = `${html}<p><button id="closepanel">${closeLabel}</button></p>`
     panel.classList.add('on')
+    panel.scrollTop = 0
     panel.querySelector('#closepanel').onclick = () => panel.classList.remove('on')
+  }
+
+  // the guide: what the page is, what to do, and an answer per step that goes out with the results
+  const STEPS = [
+    'Flick from the middle of the page, gently, normally and hard, a few times each. Does it travel as far and last as long as in <i>native</i>?',
+    'Drag slowly up and down. Does the page stay glued to your finger, with no lag?',
+    'Drag, hold still for a moment, then lift. Does the page stay where you left it?',
+    'Flick hard, then touch the page while it moves. Does it stop at once, and does a new flick take off right away?',
+    'Go to the very top and pull down. Same as in <i>native</i> (stretch, reload)?',
+    'At the very top, flick to scroll down, ten times, carelessly, as you would with a thumb. Does the page follow every time, with the bars in one piece?',
+    'Flick hard into the top of the page, then scroll to the end and flick hard into the bottom. Do the bars stay in one piece when the page hits the edge?',
+    'Tap <i>elastic</i> at the top (a bounce at the edges, still a prototype) and repeat the previous step. Does the bounce look like the native one, bars in one piece?',
+  ]
+  const guide = () => {
+    const answers = read('touchAnswers', '{}')
+    show(
+      `<h3>Lenis touch scroll test</h3>
+<p>Lenis is a smooth scroll library. This page checks that its new touch scroll feels like the browser's own scroll, while things drawn by JavaScript stay in sync with the page. It takes about five minutes.</p>
+<p><b>The buttons at the top</b> choose what scrolls the page.<br><i>native</i>: the browser alone, your reference.<br><i>main-ios</i> and <i>v2-ios</i>: the new touch scroll, in Lenis v1 and v2. These are the two to judge.<br><i>main</i> and <i>v2</i>: today's releases, to feel the difference.</p>
+<p><b>The bars.</b> Every row has a bar. Its left half (red) belongs to the page, its right half (blue) is drawn by JavaScript. One straight bar means in sync. Halves that split while the page moves mean out of sync. In <i>native</i> they always split a little: that is what Lenis is for.</p>
+<p><b>The steps.</b> Do each one in <i>main-ios</i>, then in <i>v2-ios</i>, and try the same gesture in <i>native</i> when unsure. Come back here with <i>how to test</i> to answer. The line at the bottom of the screen shows what the page measured for your last touch, with a # number.</p>
+<ol>${STEPS.map(
+        (step, i) =>
+          `<li>${step}<br>${['ok', 'problem'].map((value) => `<button data-step="${i}" data-value="${value}" class="${answers[i] === value ? 'on' : ''}">${value}</button>`).join('')}</li>`
+      ).join('')}</ol>
+<p><b>Your phone, your iOS version, and what felt wrong</b> (which button was on, and the # number):</p>
+<textarea id="notes" placeholder="iPhone 17, iOS 26.1. In v2-ios, #12: ..."></textarea>
+<p>Not a bug: the browser's toolbar does not shrink while Lenis scrolls, and without <i>elastic</i> a flick stops on the edge of the page without a bounce.</p>
+<p><b>When you are done</b>, tap <i>results</i> at the top and share or copy the text. It holds your answers, your note and every touch the page measured.</p>`,
+      'start testing'
+    )
+    const notes = panel.querySelector('#notes')
+    notes.value = read('touchNotes', '""')
+    notes.oninput = () => write('touchNotes', notes.value)
+    for (const button of panel.querySelectorAll('button[data-step]')) {
+      button.onclick = () => {
+        const all = read('touchAnswers', '{}')
+        const { step, value } = button.dataset
+        if (all[step] === value) delete all[step]
+        else all[step] = value
+        write('touchAnswers', all)
+        for (const other of panel.querySelectorAll(`button[data-step="${step}"]`))
+          other.classList.toggle('on', all[step] === other.dataset.value)
+      }
+    }
+  }
+  document.getElementById('helpbutton').onclick = (e) => {
+    e.preventDefault()
+    guide()
   }
   document.getElementById('resultsbutton').onclick = (e) => {
     e.preventDefault()
-    const text = [`${navigator.userAgent} · dpr ${devicePixelRatio} · ${innerWidth}x${innerHeight} · ${new Date().toISOString()}`, ...stored()].join('\n')
-    show(`<p>${stored().length} touches measured on this device. Send them with your notes.</p><textarea readonly></textarea><p><button id="shareresults">share</button><button id="copyresults">copy</button><button id="clearresults">clear</button></p>`)
+    const answers = read('touchAnswers', '{}')
+    const text = [
+      `${navigator.userAgent} · dpr ${devicePixelRatio} · ${innerWidth}x${innerHeight} · ${new Date().toISOString()}`,
+      `steps: ${STEPS.map((_, i) => `${i + 1} ${answers[i] ?? '-'}`).join(' · ')}`,
+      `note: ${read('touchNotes', '""') || '-'}`,
+      ...stored(),
+    ].join('\n')
+    show(
+      `<p>${stored().length} touches measured on this phone, with your answers and your note. Share or copy this text and send it back.</p><textarea readonly></textarea><p><button id="shareresults">share</button><button id="copyresults">copy</button><button id="clearresults">clear all</button></p>`
+    )
     panel.querySelector('textarea').value = text
     panel.querySelector('#shareresults').onclick = () => navigator.share?.({ text }).catch(() => {})
     panel.querySelector('#copyresults').onclick = (event) =>
       navigator.clipboard?.writeText(text).then(() => { event.target.textContent = 'copied' }).catch(() => {})
     panel.querySelector('#clearresults').onclick = () => {
       try {
-        localStorage.removeItem('touchResults')
+        for (const key of ['touchResults', 'touchAnswers', 'touchNotes']) localStorage.removeItem(key)
       } catch {}
       panel.classList.remove('on')
     }
   }
-  document.getElementById('helpbutton').onclick = (e) => {
-    e.preventDefault()
-    show(`<p><b>What to test.</b> <i>native</i> is the browser alone. <i>main-ios</i> (Lenis v1) and <i>v2-ios</i> (Lenis v2) are the new touch scroll. <i>main</i> and <i>v2</i> are today's releases. Each row has a bar: red half drawn by the page, blue half by a canvas that follows Lenis. One straight bar means scroll sync holds.</p>
-<ol>
-<li>In <i>native</i>, then <i>main-ios</i>, then <i>v2-ios</i>: flick gently, normally and hard from the middle of the page. The new builds should travel and last like native.</li>
-<li>Drag slowly: the page stays under the finger.</li>
-<li>Drag, stop, lift: no glide.</li>
-<li>Flick hard, then touch the moving page: it stops at once.</li>
-<li>At the very top, pull down: same as native (rubber band, reload).</li>
-<li>At the very top, flick to scroll down, ten times, carelessly: the bars stay in one piece every time.</li>
-<li>Flick hard into the top and into the bottom of the page: do the red and blue halves split? When exactly?</li>
-<li>Tap <i>elastic</i> (a bounce prototype) and repeat step 7.</li>
-</ol>
-<p>Then tap <b>results</b> and share or copy the text, with your iOS version and what felt wrong (build and # number from the bottom bar).</p>`)
+  // a first visit opens on the guide (not the scripted runs, which pass &run)
+  if (!q.get('run') && !read('touchSeen', 'false')) {
+    write('touchSeen', true)
+    guide()
   }
 
   // by hand: every touch is measured once the page rests, shown in the footer and
