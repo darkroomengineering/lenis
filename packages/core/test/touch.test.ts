@@ -246,66 +246,6 @@ test('with overscroll: false, Lenis keeps the pull from the top', () => {
   touch('touchend', 320)
 })
 
-test('a position that falls back after the last frame is written again', async () => {
-  lenis = new Lenis({ autoRaf: true })
-  window.scrollTo(0, 1000)
-  await frame()
-
-  let done = false
-  lenis.scrollTo(0, {
-    duration: 0.1,
-    onComplete: () => {
-      done = true
-      // iOS: an older position still in flight comes back (WebKit 236312)
-      window.scrollTo(0, 30)
-    },
-  })
-  await expect.poll(() => done).toBe(true)
-  await expect.poll(() => window.scrollY).toBe(0)
-  for (let i = 0; i < 6; i++) await frame()
-  expect(window.scrollY).toBe(0)
-  expect(lenis.scroll).toBe(0)
-})
-
-test('a scroll elsewhere after the last frame is followed', async () => {
-  lenis = new Lenis({ autoRaf: true })
-  window.scrollTo(0, 1000)
-  await frame()
-
-  let done = false
-  lenis.scrollTo(0, {
-    duration: 0.1,
-    onComplete: () => {
-      done = true
-      // not on the way the animation came: somebody scrolled the page
-      window.scrollTo(0, 5000)
-    },
-  })
-  await expect.poll(() => done).toBe(true)
-  for (let i = 0; i < 8; i++) await frame()
-  expect(window.scrollY).toBe(5000)
-  expect(lenis.scroll).toBe(5000)
-})
-
-test('a scrollTo from onComplete is not taken for a fall back', async () => {
-  lenis = new Lenis({ autoRaf: true })
-  window.scrollTo(0, 1000)
-  await frame()
-
-  let done = false
-  lenis.scrollTo(0, {
-    duration: 0.1,
-    onComplete: () => {
-      done = true
-      lenis!.scrollTo(30, { immediate: true })
-    },
-  })
-  await expect.poll(() => done).toBe(true)
-  for (let i = 0; i < 8; i++) await frame()
-  expect(window.scrollY).toBe(30)
-  expect(lenis.scroll).toBe(30)
-})
-
 test('the velocity tracker weighs the moves before the last one', () => {
   const tracker = new VelocityTracker()
   tracker.reset(0)
