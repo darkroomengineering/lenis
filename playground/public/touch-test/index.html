@@ -35,8 +35,10 @@
   import { analyze } from './analyze.mjs'
 
   const q = new URLSearchParams(location.search)
-  const build = q.get('build') ?? 'native'
-  const physics = q.get('physics') ?? undefined
+  // only known values reach the markup and the import below, never the query's own text
+  const BUILDS = ['native', 'main', 'main-ios', 'v2', 'v2-ios']
+  const build = BUILDS.find((b) => b === q.get('build')) ?? 'native'
+  const physics = ['ios', 'android'].find((p) => p === q.get('physics'))
   const start = Number(q.get('start') ?? 0)
   const fromEnd = q.get('fromEnd') // start that many px above the bottom
   const ROWS = 300
@@ -44,7 +46,6 @@
   const content = document.getElementById('rows')
   const status = document.getElementById('statusbar')
 
-  const BUILDS = ['native', 'main', 'main-ios', 'v2', 'v2-ios']
   menu.innerHTML = BUILDS.map(
     (b) => `<a class="${b === build ? 'on' : ''}" href="?build=${b}">${b}</a>`
   ).join('') + (build === 'native' ? '' : `<a class="${q.get('elastic') ? 'on' : ''}" href="?build=${build}${q.get('elastic') ? '' : '&elastic=1'}">elastic</a>`)
