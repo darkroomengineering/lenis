@@ -125,6 +125,9 @@ class Animate {
 // packages/core/src/axis.ts
 var PAST_TOP = -1;
 var wroteTop = false;
+function hasWrittenTop() {
+  return wroteTop;
+}
 function writtenTop(wrapper, value) {
   if (wrapper !== window)
     return value;
@@ -1461,6 +1464,10 @@ class Lenis {
     this.isDragging = dragging;
   };
   onNativeScroll = () => {
+    if (this.isScrolling === false && this.options.wrapper === window && hasWrittenTop() && this.y.actualScroll === 0 && Math.abs(this.y.rawScroll) < 1 && Math.abs(this.x.actualScroll - this.x.rawScroll) < 1) {
+      this._preventNextNativeScrollEvent = false;
+      return;
+    }
     if (this._preventNextNativeScrollEvent) {
       this._preventNextNativeScrollEvent = false;
       return;

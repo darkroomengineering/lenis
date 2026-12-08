@@ -871,6 +871,10 @@ class Lenis {
     this.emitter.emit("scroll", this);
   }
   onNativeScroll = () => {
+    if (this.isScrolling === false && this._wroteTop && this.actualScroll === 0 && Math.abs(this.animatedScroll) < 1) {
+      this._preventNextNativeScrollEvent = false;
+      return;
+    }
     if (this._resetVelocityTimeout !== null) {
       clearTimeout(this._resetVelocityTimeout);
       this._resetVelocityTimeout = null;
