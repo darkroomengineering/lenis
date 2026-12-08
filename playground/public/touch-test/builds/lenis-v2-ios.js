@@ -1270,6 +1270,9 @@ class Lenis {
       return emitGesture(true);
     }
     if (event.type === "touchmove" && this._isTouchStart) {
+      if (this.y.isScrollable && this.y.maxScroll - this.y.rawScroll <= 1) {
+        this.scrollingBox.resize();
+      }
       for (const entry of axes) {
         this.edgeTravel[entry.axis.axis] += entry.delta;
         entry.delta = this.edgeTravel[entry.axis.axis];

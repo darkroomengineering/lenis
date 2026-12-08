@@ -780,6 +780,8 @@ class Lenis {
       return;
     }
     if (event.type === "touchmove" && this._isTouchStart) {
+      if (this.limit - this.actualScroll <= 1)
+        this.dimensions.resize();
       const atStart = this.actualScroll <= 0;
       const atEnd = this.limit - this.actualScroll <= 1;
       this._edgeTravel += delta;
