@@ -13,9 +13,27 @@ import type { ScrollToOptions } from './types'
  */
 const PAST_TOP = -1
 
-/** The `top` to write to `wrapper` for the scroll value `value`. */
+// the window's, whichever instance wrote
+let wroteTop = false
+
+/**
+ * The `top` to write to `wrapper` for the scroll value `value`, or `undefined`
+ * when there is nothing to write: the top is written once, since a second
+ * write on top of the first can leave iOS 27 resting on PAST_TOP. `scrollY`
+ * runs a frame behind on older iOS, so it is only trusted to say the page is
+ * there when the last write was the top too.
+ */
 export function writtenTop(wrapper: Window | Element, value: number) {
-  return value < 1 && wrapper === window ? PAST_TOP : value
+  if (wrapper !== window) return value
+
+  if (value >= 1) {
+    wroteTop = false
+    return value
+  }
+
+  if (wroteTop && window.scrollY <= 0) return undefined
+  wroteTop = true
+  return PAST_TOP
 }
 
 /**
@@ -106,11 +124,14 @@ export class Axis {
   /** Write a scroll value to the wrapper for this axis (bypasses `scroll-behavior`). */
   setScroll(value: number) {
     const { wrapper } = this.lenis.options
-    wrapper.scrollTo(
-      this.axis === 'x'
-        ? { left: value, behavior: 'instant' }
-        : { top: writtenTop(wrapper, value), behavior: 'instant' }
-    )
+
+    if (this.axis === 'x') {
+      wrapper.scrollTo({ left: value, behavior: 'instant' })
+      return
+    }
+
+    const top = writtenTop(wrapper, value)
+    if (top !== undefined) wrapper.scrollTo({ top, behavior: 'instant' })
   }
 
   /**

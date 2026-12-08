@@ -1730,8 +1730,10 @@ export class Lenis {
     }
     if (this.options.orientation !== 'vertical') opts.left = this.x.scroll
     if (this.options.orientation !== 'horizontal') {
-      opts.top = writtenTop(this.options.wrapper, this.y.scroll)
+      const top = writtenTop(this.options.wrapper, this.y.scroll)
+      if (top !== undefined) opts.top = top
     }
+    if (opts.left === undefined && opts.top === undefined) return
     this.options.wrapper.scrollTo(opts)
   }
 
