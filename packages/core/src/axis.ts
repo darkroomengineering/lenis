@@ -16,6 +16,11 @@ const PAST_TOP = -1
 // the window's, whichever instance wrote
 let wroteTop = false
 
+/** Whether the last write to the window's vertical scroll was its top. */
+export function hasWrittenTop() {
+  return wroteTop
+}
+
 /**
  * The `top` to write to `wrapper` for the scroll value `value`, or `undefined`
  * when there is nothing to write: the top is written once, since a second

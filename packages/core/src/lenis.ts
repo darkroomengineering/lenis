@@ -1,7 +1,7 @@
 import { version } from '../../../package.json'
 import { debounce } from '../../utils/debounce'
 import { Emitter } from '../../utils/emitter'
-import { Axis, writtenTop } from './axis'
+import { Axis, hasWrittenTop, writtenTop } from './axis'
 import { GesturesHandler } from './gestures-handler'
 import {
   androidFling,
@@ -1295,6 +1295,21 @@ export class Lenis {
   }
 
   private onNativeScroll = () => {
+    // the top that Lenis wrote, reported back: not a scroll of the browser's.
+    // iOS sends two events for it (-1, then 0), one more than the flag below
+    // takes, and the second put Lenis in its 'native' state for 400ms
+    if (
+      this.isScrolling === false &&
+      this.options.wrapper === window &&
+      hasWrittenTop() &&
+      this.y.actualScroll === 0 &&
+      Math.abs(this.y.rawScroll) < 1 &&
+      Math.abs(this.x.actualScroll - this.x.rawScroll) < 1
+    ) {
+      this._preventNextNativeScrollEvent = false
+      return
+    }
+
     if (this._preventNextNativeScrollEvent) {
       this._preventNextNativeScrollEvent = false
       return
