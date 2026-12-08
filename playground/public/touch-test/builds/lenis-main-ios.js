@@ -439,7 +439,7 @@ class VirtualScroll {
 // packages/core/src/lenis.ts
 var defaultEasing = (t) => Math.min(1, 1.001 - 2 ** (-10 * t));
 var EDGE_SLOP = 4;
-var HOLD_FRAMES = 4;
+var PAST_TOP = -1;
 var instancesRegistry = new WeakMap;
 
 class Lenis {
@@ -448,7 +448,6 @@ class Lenis {
   _isLocked = false;
   _isManuallyLocked = false;
   _preventNextNativeScrollEvent = false;
-  _held;
   _resetVelocityTimeout = null;
   _rafId = null;
   _isDraggingSelection = false;
@@ -587,7 +586,6 @@ class Lenis {
       instancesRegistry.delete(this.rootElement);
     }
     this.emitter.destroy();
-    this._held = undefined;
     if (this._resetVelocityTimeout !== null) {
       clearTimeout(this._resetVelocityTimeout);
       this._resetVelocityTimeout = null;
@@ -651,7 +649,10 @@ class Lenis {
     if (this.isHorizontal) {
       this.options.wrapper.scrollTo({ left: scroll, behavior: "instant" });
     } else {
-      this.options.wrapper.scrollTo({ top: scroll, behavior: "instant" });
+      this.options.wrapper.scrollTo({
+        top: scroll < 1 && this.options.wrapper === window ? PAST_TOP : scroll,
+        behavior: "instant"
+      });
     }
   }
   onClick = (event) => {
@@ -699,7 +700,6 @@ class Lenis {
     return nearStart || nearEnd;
   }
   onVirtualScroll = (data) => {
-    this._held = undefined;
     if (typeof this.options.virtualScroll === "function" && this.options.virtualScroll(data) === false)
       return;
     const { deltaX, deltaY, event } = data;
@@ -868,8 +868,6 @@ class Lenis {
       clearTimeout(this._resetVelocityTimeout);
       this._resetVelocityTimeout = null;
     }
-    if (this.restoreHeldScroll())
-      return;
     if (this._preventNextNativeScrollEvent) {
       this._preventNextNativeScrollEvent = false;
       return;
@@ -904,7 +902,6 @@ class Lenis {
     }, 400);
   }
   internalReset() {
-    this._held = undefined;
     this.isLocked = false;
     this.isScrolling = false;
     this.animatedScroll = this.targetScroll = this.actualScroll;
@@ -1006,7 +1003,6 @@ class Lenis {
     force = false,
     userData
   } = {}) {
-    this._held = undefined;
     if (this.prefersReducedMotion) {
       if (programmatic) {
         immediate = true;
@@ -1094,7 +1090,6 @@ class Lenis {
     } else if (typeof easing === "function" && typeof duration !== "number") {
       duration = 1;
     }
-    const from = this.animatedScroll;
     this.animate.fromTo(this.animatedScroll, target, {
       duration,
       easing,
@@ -1119,7 +1114,6 @@ class Lenis {
           this.emit();
         if (completed) {
           this.internalReset();
-          this.holdScroll(from);
           this.emit();
           onComplete?.(this);
           this.userData = {};
@@ -1131,39 +1125,6 @@ class Lenis {
       }
     });
     this.startRaf();
-  }
-  holdScroll(from) {
-    const held = { from, to: this.animatedScroll };
-    if (held.from === held.to || this.options.infinite)
-      return;
-    this._held = held;
-    let frames = HOLD_FRAMES;
-    const watch = () => {
-      if (this._held !== held)
-        return;
-      if (frames-- > 0) {
-        this.restoreHeldScroll();
-        requestAnimationFrame(watch);
-        return;
-      }
-      this._held = undefined;
-      if (this.isScrolling !== "smooth" && Math.abs(this.actualScroll - this.animatedScroll) > 1) {
-        this.animatedScroll = this.targetScroll = this.actualScroll;
-        this.emit();
-      }
-    };
-    requestAnimationFrame(watch);
-  }
-  restoreHeldScroll() {
-    const held = this._held;
-    if (!held || this.isScrolling === "smooth")
-      return false;
-    const behind = (this.actualScroll - held.to) / (held.from - held.to);
-    if (!(behind > 0 && behind <= 1 && Math.abs(this.actualScroll - held.to) > 1)) {
-      return false;
-    }
-    this.setScroll(held.to);
-    return true;
   }
   preventNextNativeScrollEvent() {
     this._preventNextNativeScrollEvent = true;
@@ -1334,7 +1295,11 @@ class Lenis {
   }
   get actualScroll() {
     const wrapper = this.options.wrapper;
-    return this.isHorizontal ? wrapper.scrollX ?? wrapper.scrollLeft : wrapper.scrollY ?? wrapper.scrollTop;
+    if (this.isHorizontal) {
+      return wrapper.scrollX ?? wrapper.scrollLeft;
+    }
+    const scroll = wrapper.scrollY ?? wrapper.scrollTop;
+    return scroll < 0 && scroll >= PAST_TOP ? 0 : scroll;
   }
   get scroll() {
     return this.options.infinite ? modulo(this.animatedScroll, this.limit) : this.animatedScroll;
