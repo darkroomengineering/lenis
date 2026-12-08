@@ -378,3 +378,17 @@ test('the top is written again when the page left it by itself', async () => {
   expect(window.scrollY).toBe(0)
   expect(lenis.scroll).toBe(0)
 })
+
+test('the top write reported back is not taken for a native scroll', async () => {
+  window.scrollTo(0, 300)
+  lenis = new Lenis({ autoRaf: true, syncTouch: true })
+  lenis.scrollTo(0, { immediate: true })
+
+  // iOS reports that write twice, the second time after Lenis has stopped
+  // waiting for it
+  await frame()
+  await frame()
+  window.dispatchEvent(new Event('scroll'))
+
+  expect(lenis.isScrolling).toBe(false)
+})

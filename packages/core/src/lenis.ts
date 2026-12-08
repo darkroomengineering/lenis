@@ -864,6 +864,19 @@ export class Lenis {
   }
 
   private onNativeScroll = () => {
+    // the top that Lenis wrote, reported back: not a scroll of the browser's.
+    // iOS sends two events for it (PAST_TOP, then 0), one more than the flag
+    // below takes, and the second put Lenis in its 'native' state for 400ms
+    if (
+      this.isScrolling === false &&
+      this._wroteTop &&
+      this.actualScroll === 0 &&
+      Math.abs(this.animatedScroll) < 1
+    ) {
+      this._preventNextNativeScrollEvent = false
+      return
+    }
+
     if (this._resetVelocityTimeout !== null) {
       clearTimeout(this._resetVelocityTimeout)
       this._resetVelocityTimeout = null
