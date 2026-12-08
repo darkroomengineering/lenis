@@ -783,6 +783,7 @@ function defined(options) {
 // packages/core/src/lenis.ts
 var defaultEasing = (t) => Math.min(1, 1.001 - 2 ** (-10 * t));
 var EDGE_SLOP = 4;
+var HOLD_FRAMES = 4;
 var instancesRegistry = new WeakMap;
 var nestedVetoed = new WeakSet;
 
@@ -791,6 +792,7 @@ class Lenis {
   _isLocked = false;
   _scrollToLocked = false;
   _preventNextNativeScrollEvent = false;
+  _held = {};
   _hasNativeScrolled = false;
   _scrollendRafId = null;
   _rafId = null;
@@ -937,6 +939,7 @@ class Lenis {
     this.gesturesHandler.on("dragging", this.onDraggingChange);
   }
   destroy() {
+    this._held.x = this._held.y = undefined;
     for (const child of this.nestedInstances) {
       child.destroy();
     }
@@ -1142,6 +1145,7 @@ class Lenis {
     return this.x.animate.isRunning || this.y.animate.isRunning;
   }
   onGesture = (_data) => {
+    this._held.x = this._held.y = undefined;
     const data = this.options.onGesture?.(_data, this) ?? _data;
     if (data === false)
       return;
@@ -1435,6 +1439,8 @@ class Lenis {
     this.isDragging = dragging;
   };
   onNativeScroll = () => {
+    if (this.restoreHeldScroll())
+      return;
     if (this._preventNextNativeScrollEvent) {
       this._preventNextNativeScrollEvent = false;
       return;
@@ -1481,6 +1487,7 @@ class Lenis {
   };
   internalReset() {
     this.debouncedNativeScrollReset.cancel();
+    this._held.x = this._held.y = undefined;
     this.scrollToLocked = false;
     this.isScrolling = false;
     this.x.reset();
@@ -1614,6 +1621,7 @@ class Lenis {
     onComplete,
     onCancel
   } = {}) {
+    this._held[axis.axis] = undefined;
     if (this.prefersReducedMotion) {
       if (programmatic) {
         immediate = true;
@@ -1664,6 +1672,7 @@ class Lenis {
     } else if (typeof easing === "function" && typeof duration !== "number") {
       duration = 1;
     }
+    const from = axis.rawScroll;
     axis.animate.fromTo(axis.rawScroll, target, {
       duration,
       easing,
@@ -1685,6 +1694,7 @@ class Lenis {
         if (completed) {
           axis.setScroll(axis.scroll);
           axis.reset();
+          this.holdScroll(axis, from);
           if (!this.isAnyAxisAnimating)
             this.isScrolling = false;
           this.emit();
@@ -1724,6 +1734,42 @@ class Lenis {
       }
     }));
   };
+  holdScroll(axis, from) {
+    const held = { from, to: axis.rawScroll };
+    if (held.from === held.to || this.options.infinite)
+      return;
+    this._held[axis.axis] = held;
+    let frames = HOLD_FRAMES;
+    const watch = () => {
+      if (this._held[axis.axis] !== held)
+        return;
+      if (frames-- > 0) {
+        this.restoreHeldScroll();
+        requestAnimationFrame(watch);
+        return;
+      }
+      this._held[axis.axis] = undefined;
+      if (!axis.animate.isRunning && Math.abs(axis.actualScroll - axis.rawScroll) > 1) {
+        axis.rawScroll = axis.rawLastScroll = axis.rawTargetScroll = axis.actualScroll;
+        this.emit();
+      }
+    };
+    requestAnimationFrame(watch);
+  }
+  restoreHeldScroll() {
+    let restored = false;
+    for (const axis of [this.x, this.y]) {
+      const held = this._held[axis.axis];
+      if (!held || axis.animate.isRunning)
+        continue;
+      const behind = (axis.actualScroll - held.to) / (held.from - held.to);
+      if (behind > 0 && behind <= 1 && Math.abs(axis.actualScroll - held.to) > 1) {
+        axis.setScroll(held.to);
+        restored = true;
+      }
+    }
+    return restored;
+  }
   preventNextNativeScrollEvent() {
     this._preventNextNativeScrollEvent = true;
     requestAnimationFrame(() => {
