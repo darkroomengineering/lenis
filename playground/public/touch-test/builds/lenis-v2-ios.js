@@ -1274,7 +1274,7 @@ class Lenis {
         this.edgeTravel[entry.axis.axis] += entry.delta;
         entry.delta = this.edgeTravel[entry.axis.axis];
       }
-      if (!(this.options.touch.smooth === true && this.options.overscroll && !this.options.infinite && this.options.wrapper === window && this.isScrollable && !this.isLocked) || axes.every(({ axis }) => consuming({ axis, delta: 1 }) && consuming({ axis, delta: -1 }))) {
+      if (!(this.options.touch.smooth === true && this.options.overscroll && !this.options.infinite && this.options.wrapper === window && this.isScrollable && !this.isLocked) || axes.every(({ axis }) => consuming({ axis, delta: -1 }) && (axis.axis === "y" || consuming({ axis, delta: 1 })))) {
         this._isTouchStart = false;
       } else if (axes.some(consuming)) {
         this._isTouchStart = false;

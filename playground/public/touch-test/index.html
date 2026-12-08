@@ -277,7 +277,7 @@
       ).join('')}</ol>
 <p><b>Your phone, your iOS version, and what felt wrong</b> (which button was on, and the # number):</p>
 <textarea id="notes" placeholder="iPhone 17, iOS 26.1. In v2-ios, #12: ..."></textarea>
-<p><b>Not a bug.</b> The browser's toolbar does not shrink while Lenis scrolls. Without <i>elastic</i>, a flick stops on the edge of the page without a bounce. And when the page already rests on its top or bottom edge and you pull further, the browser's own stretch takes over and the bars split during that pull. A split counts as a problem when it happens while the page is travelling, or stays once it has come to rest.</p>
+<p><b>Not a bug.</b> The browser's toolbar does not shrink while Lenis scrolls. Without <i>elastic</i>, a flick stops on the edge of the page without a bounce. When the page rests on its top and you pull down, the browser's own stretch and pull to refresh take over, and the bars can split during that pull. At the bottom, pulling further does nothing: the page stops there (with <i>elastic</i>, the prototype stretches it). A split counts as a problem when it happens while the page is travelling, or stays once it has come to rest.</p>
 <p><b>When you are done</b>, tap <i>results</i> at the top and share or copy the text. It holds your answers, your note and every touch the page measured.</p>`,
       'start testing'
     )

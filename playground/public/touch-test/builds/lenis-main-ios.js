@@ -783,7 +783,7 @@ class Lenis {
       const atStart = this.actualScroll <= 0;
       const atEnd = this.limit - this.actualScroll <= 1;
       this._edgeTravel += delta;
-      if (!(this.options.syncTouch && this.options.overscroll && !this.options.infinite && this.options.wrapper === window && !this.isStopped && !this.isLocked && (atStart || atEnd))) {
+      if (!(this.options.syncTouch && this.options.overscroll && !this.options.infinite && this.options.wrapper === window && !this.isStopped && !this.isLocked && (atStart || atEnd && this.isHorizontal))) {
         this._isTouchStart = false;
       } else {
         const isAway = this._edgeTravel < 0 ? atStart : atEnd;
