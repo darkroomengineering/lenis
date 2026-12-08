@@ -651,9 +651,12 @@ export class Lenis {
     // A touch that starts at an edge of the page and pulls away from it is
     // left to the browser: pull to refresh, the rubber band on iOS, swipe
     // navigation. Once the browser pans, the touch is its own until the finger
-    // lifts, so the side is chosen once: after EDGE_SLOP px of travel, because
-    // the first touchmove can be a jitter the other way. Until then the moves
-    // go by untouched, and the browser doesn't pan within its own, larger slop.
+    // lifts, so the side is chosen once. Into the page, Lenis takes it on the
+    // first move: a move left alone lets the browser start its pan, and a slow
+    // drag would be the browser's. Past the edge, the browser gets it after
+    // EDGE_SLOP px of travel, because the first touchmove can be a jitter the
+    // other way. Until then the moves go by untouched, and the browser doesn't
+    // pan within its own, larger slop.
     if (event.type === 'touchend' && this._isTouchStart) {
       // lifted before it went either way: nothing moved, nothing to release
       this._isTouchStart = false
@@ -675,11 +678,18 @@ export class Lenis {
         )
       ) {
         this._isTouchStart = false
-      } else if (Math.abs(this._edgeTravel) < EDGE_SLOP && event.cancelable) {
-        return
       } else {
+        // past the edge it started on
+        const isAway = this._edgeTravel < 0 ? atStart : atEnd
+        if (
+          event.cancelable &&
+          (this._edgeTravel === 0 ||
+            (isAway && Math.abs(this._edgeTravel) < EDGE_SLOP))
+        ) {
+          return
+        }
         this._isTouchStart = false
-        this._isNativeTouch = this._edgeTravel < 0 ? atStart : atEnd
+        this._isNativeTouch = isAway
         // Lenis takes the touch from where it started
         delta = this._edgeTravel
       }

@@ -199,6 +199,20 @@ test('at the top, a first move that jitters the other way does not give the touc
   touch('touchend', 260)
 })
 
+test('at the top, a slow drag into the page is taken on its first move', async () => {
+  lenis = new Lenis({ autoRaf: true, syncTouch: true })
+
+  touch('touchstart', 300)
+  // 1px up, a scroll down: left alone, the browser would start its own pan
+  expect(touch('touchmove', 299).defaultPrevented).toBe(true)
+  expect(lenis.targetScroll).toBe(1)
+  expect(touch('touchmove', 297).defaultPrevented).toBe(true)
+  await frame()
+  await frame()
+  expect(window.scrollY).toBe(3)
+  touch('touchend', 297)
+})
+
 test('a touch lifted before it went either way is left alone', () => {
   lenis = new Lenis({ autoRaf: true, syncTouch: true })
 
