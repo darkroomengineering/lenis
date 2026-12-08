@@ -334,11 +334,16 @@ test('the top of the page is written as a position past it', async () => {
   try {
     lenis.scrollTo(100, { immediate: true })
     lenis.scrollTo(0, { immediate: true })
+    // once there, not again: a second write can leave iOS 27 resting on -1
+    lenis.scrollTo(0.5, { immediate: true })
+    lenis.scrollTo(0, { immediate: true })
+    lenis.scrollTo(100, { immediate: true })
+    lenis.scrollTo(0, { immediate: true })
   } finally {
     window.scrollTo = scrollTo
   }
 
-  expect(tops).toEqual([100, -1])
+  expect(tops).toEqual([100, -1, 100, -1])
   expect(window.scrollY).toBe(0)
   expect(lenis.scroll).toBe(0)
 })
@@ -358,4 +363,18 @@ test('a position past the top that reads back is the top', () => {
   } finally {
     scrollY.mockRestore()
   }
+})
+
+test('the top is written again when the page left it by itself', async () => {
+  lenis = new Lenis({ autoRaf: true, syncTouch: true })
+  lenis.scrollTo(0, { immediate: true })
+
+  // a scroll Lenis did not write
+  window.scrollTo(0, 300)
+  await frame()
+  await frame()
+
+  lenis.scrollTo(0, { immediate: true })
+  expect(window.scrollY).toBe(0)
+  expect(lenis.scroll).toBe(0)
 })

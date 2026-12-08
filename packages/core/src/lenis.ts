@@ -85,6 +85,7 @@ export class Lenis {
    */
   isIos: boolean
   private readonly isAndroid: boolean
+  private _wroteTop = false
   /**
    * The time in ms since the lenis instance was created
    */
@@ -414,14 +415,25 @@ export class Lenis {
   private setScroll(scroll: number) {
     // behavior: 'instant' bypasses the scroll-behavior CSS property
 
+    const { wrapper } = this.options
+
     if (this.isHorizontal) {
-      this.options.wrapper.scrollTo({ left: scroll, behavior: 'instant' })
-    } else {
-      this.options.wrapper.scrollTo({
-        top: scroll < 1 && this.options.wrapper === window ? PAST_TOP : scroll,
-        behavior: 'instant',
-      })
+      wrapper.scrollTo({ left: scroll, behavior: 'instant' })
+      return
     }
+
+    if (scroll < 1 && wrapper === window) {
+      // once: a second write on top of the first can leave iOS 27 resting on
+      // PAST_TOP. `scrollY` runs a frame behind on older iOS, so it is only
+      // trusted to say the page is there when the last write was the top too
+      if (this._wroteTop && window.scrollY <= 0) return
+      this._wroteTop = true
+      wrapper.scrollTo({ top: PAST_TOP, behavior: 'instant' })
+      return
+    }
+
+    this._wroteTop = false
+    wrapper.scrollTo({ top: scroll, behavior: 'instant' })
   }
 
   private onClick = (event: PointerEvent | MouseEvent) => {
