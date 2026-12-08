@@ -933,6 +933,13 @@ export class Lenis {
       return emitGesture(true)
     }
     if (event.type === 'touchmove' && this._isTouchStart) {
+      // Lenis keeps a touch at the end of the page, so that end has to be the
+      // page's own: a limit measured before the page grew would hold the
+      // finger there, where the browser used to scroll on
+      if (this.y.isScrollable && this.y.maxScroll - this.y.rawScroll <= 1) {
+        this.scrollingBox.resize()
+      }
+
       // Lenis takes the touch from where it started
       for (const entry of axes) {
         this.edgeTravel[entry.axis.axis] += entry.delta
