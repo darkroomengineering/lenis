@@ -178,7 +178,7 @@ The `GestureData` payload includes `deltaX`, `deltaY`, the original `event`, and
   - glide: velocity decays by `decelerationRate` per ms (`0.998` normal, `0.99` fast — Safari's on scroll-snapping pages), stops under 0.01px/ms
 - **Android** (`touch.physics: 'android'`, the default on Android): `VelocityTracker`'s LSQ2 fit over the last 100ms and `Scroller`'s fling (duration and distance from the release velocity, then its spline), as in Chromium's `MobileScroller`
 - Both run as a `duration` + `easing`, so they are refresh-rate independent and `targetScroll` is the landing point from the moment the finger lifts
-- **Page edges**: a touch that starts at an edge of the page and pulls away from it is left to the browser for the whole touch (pull to refresh, iOS rubber band, swipe navigation). `overscroll: false` keeps it in Lenis
+- **Page edges**: a touch that starts at the top of the page and pulls down, or at a side and pulls past it, is left to the browser for the whole touch (pull to refresh, iOS rubber band, swipe navigation). `overscroll: false` keeps it in Lenis. A pull past the bottom is always Lenis's: its rubber band would move the page without Lenis
 
 Not yet: the bounce when a fling reaches an edge (it stops at the limit, still at speed — the overscroll would have to be drawn with a transform, and a transform on the page root breaks `position: fixed` descendants), the 10pt pan hysteresis (needs a `preventDefault` story for the slop), the repeated-flick multiplier (up to 16×).
 
