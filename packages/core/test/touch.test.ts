@@ -196,6 +196,20 @@ test('a pull past the bottom of the page stays with Lenis', async () => {
   expect(lenis.scroll).toBe(lenis.limit)
 })
 
+test('at the bottom, a page that grew since it was measured still scrolls', async () => {
+  lenis = new Lenis({ autoRaf: true, syncTouch: true })
+  lenis.scrollTo(lenis.limit, { immediate: true })
+  const limit = lenis.limit
+
+  // taller, and touched before the resize observer has reported it
+  content.style.height = '21000px'
+  touch('touchstart', 300)
+  expect(touch('touchmove', 280).defaultPrevented).toBe(true)
+
+  expect(lenis.limit).toBe(limit + 1000)
+  expect(lenis.targetScroll).toBe(limit + 20)
+})
+
 test('at the top, a first move that jitters the other way does not give the touch away', async () => {
   lenis = new Lenis({ autoRaf: true, syncTouch: true })
 

@@ -687,6 +687,11 @@ export class Lenis {
       return
     }
     if (event.type === 'touchmove' && this._isTouchStart) {
+      // Lenis keeps a touch at the end of the page, so that end has to be the
+      // page's own: a limit measured before the page grew would hold the
+      // finger there, where the browser used to scroll on
+      if (this.limit - this.actualScroll <= 1) this.dimensions.resize()
+
       const atStart = this.actualScroll <= 0
       const atEnd = this.limit - this.actualScroll <= 1
       this._edgeTravel += delta
