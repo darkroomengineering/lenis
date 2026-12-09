@@ -210,6 +210,37 @@ test('at the bottom, a page that grew since it was measured still scrolls', asyn
   expect(lenis.targetScroll).toBe(limit + 20)
 })
 
+test('with syncTouch off, a touch at the bottom does not measure the page', () => {
+  lenis = new Lenis({ autoRaf: true })
+  lenis.scrollTo(lenis.limit, { immediate: true })
+  const resize = vi.spyOn(lenis.dimensions, 'resize')
+
+  touch('touchstart', 300)
+  expect(touch('touchmove', 280).defaultPrevented).toBe(false)
+  touch('touchend', 280)
+
+  expect(resize).not.toHaveBeenCalled()
+})
+
+test('on a page too short to scroll, only the pull from the top is left to the browser', () => {
+  content.style.height = '10px'
+  lenis = new Lenis({ autoRaf: true, syncTouch: true })
+  expect(lenis.limit).toBe(0)
+
+  // up, past the bottom: the top and the bottom are the same place here, and
+  // this is still the bottom's side
+  touch('touchstart', 300)
+  expect(touch('touchmove', 280).defaultPrevented).toBe(true)
+  expect(touch('touchmove', 260).defaultPrevented).toBe(true)
+  touch('touchend', 260)
+
+  // down: pull to refresh
+  touch('touchstart', 300)
+  expect(touch('touchmove', 320).defaultPrevented).toBe(false)
+  expect(touch('touchmove', 340).defaultPrevented).toBe(false)
+  touch('touchend', 340)
+})
+
 test('at the top, a first move that jitters the other way does not give the touch away', async () => {
   lenis = new Lenis({ autoRaf: true, syncTouch: true })
 
@@ -286,6 +317,33 @@ test('the velocity tracker weighs the moves before the last one', () => {
   expect(tracker.release(112)).toBeCloseTo(0.97 * 2 + 0.03 * 0.5, 9)
   // and after 40ms without a move, it has stopped
   expect(tracker.release(153)).toBe(0)
+})
+
+test('two moves at the same time do not turn the Android fling around', () => {
+  // a coarse clock: the second and third samples carry one timeStamp. A
+  // parabola through them has a vertical step in it, and came out at -4 px/ms
+  const tracker = new VelocityTracker()
+  tracker.reset(0)
+  tracker.add(20.1, 16.3)
+  tracker.add(10.6, 16.3)
+  // one position at 16.3ms: 30.7px in 16.3ms
+  expect(tracker.release(16.3, 'android')).toBeCloseTo(30.7 / 16.3, 9)
+  expect(tracker.release(16.3, 'ios')).toBeCloseTo(30.7 / 16.3, 9)
+
+  // and times a rounding error apart, which no equality check catches
+  const close = new VelocityTracker()
+  close.reset(0)
+  close.add(20.1, 16.3)
+  close.add(10.6, 16.3 + 1e-9)
+  const velocity = close.release(16.3 + 1e-9, 'android')
+  expect(velocity).toBeGreaterThan(0)
+  expect(velocity).toBeLessThan(4)
+
+  // a first move without a touchstart before it is the first sample
+  const bare = new VelocityTracker()
+  bare.add(10, 5)
+  bare.add(10, 10)
+  expect(bare.release(10, 'android')).toBeCloseTo(2, 9)
 })
 
 test('the glide is the same curve at any frame rate', () => {
@@ -391,6 +449,18 @@ test('a position past the top that reads back is the top', () => {
   } finally {
     scrollY.mockRestore()
   }
+})
+
+test('a position past the top is only the top for the window', () => {
+  const wrapper = document.createElement('div')
+  document.body.append(wrapper)
+  lenis = new Lenis({ wrapper, content })
+  // an element stretched past its top by the browser's rubber band
+  vi.spyOn(wrapper, 'scrollTop', 'get').mockReturnValue(-0.5)
+
+  expect(lenis.actualScroll).toBe(-0.5)
+
+  wrapper.remove()
 })
 
 test('the top is written again when the page left it by itself', async () => {

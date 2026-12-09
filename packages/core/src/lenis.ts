@@ -49,6 +49,16 @@ const EDGE_SLOP = 4
  */
 const PAST_TOP = -1
 
+/**
+ * Whose a touch is. `pending` from the touchstart until its first moves tell:
+ * at a page edge that takes `travel` px. `native`: left to the browser (pull to
+ * refresh, overscroll), or a pan it already started, until the finger lifts.
+ */
+type TouchOwner =
+  | { is: 'pending'; travel: number }
+  | { is: 'lenis' }
+  | { is: 'native' }
+
 // Every live instance keyed by its root element: the lookup behind `Lenis.get`
 // and the guard that keeps `allowNestedScroll: 'smooth'` from adopting an
 // element twice (or one that already has a manual instance).
@@ -63,9 +73,7 @@ export class Lenis {
   private _resetVelocityTimeout: ReturnType<typeof setTimeout> | null = null
   private _rafId: number | null = null
   private _isDraggingSelection = false // true while a touch is dragging an iOS selection handle
-  private _isTouchStart = false // true until the first touchmove of a touch
-  private _isNativeTouch = false // true while a touch is left to the browser (pull to refresh, overscroll)
-  private _edgeTravel = 0 // px a touch that started at a page edge has moved, until its side is chosen
+  private _touch: TouchOwner = { is: 'lenis' }
   // Instances adopted via `allowNestedScroll: 'smooth'`, advanced by this instance's raf
   private readonly nestedInstances = new Set<Lenis>()
   private _nestedSweepFrame = 0 // frame counter gating the disconnect sweep
@@ -557,9 +565,7 @@ export class Lenis {
 
     if (event.type === 'touchstart') {
       this.velocityTracker.reset(event.timeStamp)
-      this._isTouchStart = true
-      this._isNativeTouch = false
-      this._edgeTravel = 0
+      this._touch = { is: 'pending', travel: 0 }
     }
 
     const isClickOrTap = deltaX === 0 && deltaY === 0
@@ -681,20 +687,26 @@ export class Lenis {
     // EDGE_SLOP px of travel, because the first touchmove can be a jitter the
     // other way. Until then the moves go by untouched, and the browser doesn't
     // pan within its own, larger slop.
-    if (event.type === 'touchend' && this._isTouchStart) {
+    if (event.type === 'touchend' && this._touch.is === 'pending') {
       // lifted before it went either way: nothing moved, nothing to release
-      this._isTouchStart = false
+      this._touch = { is: 'lenis' }
       return
     }
-    if (event.type === 'touchmove' && this._isTouchStart) {
+    if (event.type === 'touchmove' && this._touch.is === 'pending') {
+      const travel = this._touch.travel + delta
+
       // Lenis keeps a touch at the end of the page, so that end has to be the
       // page's own: a limit measured before the page grew would hold the
       // finger there, where the browser used to scroll on
-      if (this.limit - this.actualScroll <= 1) this.dimensions.resize()
+      if (this.options.syncTouch && this.limit - this.actualScroll <= 1) {
+        this.dimensions.resize()
+      }
 
       const atStart = this.actualScroll <= 0
-      const atEnd = this.limit - this.actualScroll <= 1
-      this._edgeTravel += delta
+      // the end of a vertical page has nothing of the browser's to leave the
+      // touch to, only a rubber band that moves the page without Lenis
+      const leavesAtEnd =
+        this.isHorizontal && this.limit - this.actualScroll <= 1
       if (
         !(
           this.options.syncTouch &&
@@ -703,26 +715,23 @@ export class Lenis {
           this.options.wrapper === window &&
           !this.isStopped &&
           !this.isLocked &&
-          // the end of a vertical page has nothing of the browser's to leave
-          // the touch to, only a rubber band that moves the page without Lenis
-          (atStart || (atEnd && this.isHorizontal))
+          (atStart || leavesAtEnd)
         )
       ) {
-        this._isTouchStart = false
+        this._touch = { is: 'lenis' }
       } else {
         // past the edge it started on
-        const isAway = this._edgeTravel < 0 ? atStart : atEnd
+        const isAway = travel < 0 ? atStart : leavesAtEnd
         if (
           event.cancelable &&
-          (this._edgeTravel === 0 ||
-            (isAway && Math.abs(this._edgeTravel) < EDGE_SLOP))
+          (travel === 0 || (isAway && Math.abs(travel) < EDGE_SLOP))
         ) {
+          this._touch = { is: 'pending', travel }
           return
         }
-        this._isTouchStart = false
-        this._isNativeTouch = isAway
+        this._touch = { is: isAway ? 'native' : 'lenis' }
         // Lenis takes the touch from where it started
-        delta = this._edgeTravel
+        delta = travel
       }
     }
 
@@ -732,11 +741,11 @@ export class Lenis {
       event.type === 'touchmove' &&
       !event.cancelable
     ) {
-      this._isNativeTouch = true
+      this._touch = { is: 'native' }
     }
 
     const isSmooth =
-      (this.options.syncTouch && isTouch && !this._isNativeTouch) ||
+      (this.options.syncTouch && isTouch && this._touch.is !== 'native') ||
       (this.options.smoothWheel && isWheel)
 
     // A native touch pan that is already under way can't be stopped: its
@@ -808,9 +817,6 @@ export class Lenis {
       )
         return
 
-      // the glide leaves from where the finger left the page: its last move
-      // may not have been drawn yet
-      this.animatedScroll = this.targetScroll
       // no rubber-banding: the glide stops at the limit, still at speed
       let room = Number.POSITIVE_INFINITY
       if (!this.options.infinite) {
@@ -821,6 +827,9 @@ export class Lenis {
           ? androidFling(velocity, room)
           : glide(velocity, DECELERATION_RATE, room)
       if (fling) {
+        // the glide leaves from where the finger left the page: its last move
+        // may not have been drawn yet
+        this.animatedScroll = this.targetScroll
         this.scrollTo(this.targetScroll + fling.distance, {
           programmatic: false,
           duration: fling.duration,
@@ -1574,7 +1583,7 @@ export class Lenis {
       (wrapper as Window).scrollY ?? (wrapper as HTMLElement).scrollTop
 
     // iOS reads PAST_TOP back for a frame or two before it settles on 0
-    return scroll < 0 && scroll >= PAST_TOP ? 0 : scroll
+    return wrapper === window && scroll < 0 && scroll >= PAST_TOP ? 0 : scroll
   }
 
   /**
