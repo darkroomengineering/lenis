@@ -57,16 +57,25 @@ export const ReactLenis: ForwardRefExoticComponent<
       [lenis]
     )
 
+    const optionsRef = useRef(options)
+    optionsRef.current = options
+    const optionsKey = JSON.stringify({
+      ...options,
+      wrapper: null,
+      content: null,
+    })
+
     // Setup lenis instance
     useEffect(() => {
+      const currentOptions = optionsRef.current
       const lenis = new Lenis({
-        ...options,
+        ...currentOptions,
         ...(wrapperRef.current &&
           contentRef.current && {
             wrapper: wrapperRef.current!,
             content: contentRef.current!,
           }),
-        autoRaf: options?.autoRaf ?? autoRaf, // this is to avoid breaking the autoRaf prop if it's still used (require breaking change)
+        autoRaf: currentOptions?.autoRaf ?? autoRaf, // this is to avoid breaking the autoRaf prop if it's still used (require breaking change)
       })
 
       setLenis(lenis)
@@ -75,7 +84,7 @@ export const ReactLenis: ForwardRefExoticComponent<
         lenis.destroy()
         setLenis(undefined)
       }
-    }, [autoRaf, JSON.stringify({ ...options, wrapper: null, content: null })])
+    }, [autoRaf, optionsKey])
 
     // Handle callbacks
     const callbacksRefs = useRef<

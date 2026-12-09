@@ -2,7 +2,6 @@ import { Emitter } from './emitter'
 import type { VirtualScrollCallback } from './types'
 
 const LINE_HEIGHT = 100 / 6
-const listenerOptions: AddEventListenerOptions = { passive: false }
 
 function getDeltaMultiplier(deltaMode: number, size: number): number {
   if (deltaMode === 1) return LINE_HEIGHT
@@ -24,12 +23,16 @@ export class VirtualScroll {
     height: 0,
   }
   private emitter = new Emitter()
+  private abortController = new AbortController()
 
   constructor(
     private element: HTMLElement,
     private options = { wheelMultiplier: 1, touchMultiplier: 1 }
   ) {
-    window.addEventListener('resize', this.onWindowResize)
+    const { signal } = this.abortController
+    const listenerOptions: AddEventListenerOptions = { passive: false, signal }
+
+    window.addEventListener('resize', this.onWindowResize, { signal })
     this.onWindowResize()
 
     this.element.addEventListener('wheel', this.onWheel, listenerOptions)
@@ -59,25 +62,7 @@ export class VirtualScroll {
   /** Remove all event listeners and clean up */
   destroy() {
     this.emitter.destroy()
-
-    window.removeEventListener('resize', this.onWindowResize)
-
-    this.element.removeEventListener('wheel', this.onWheel, listenerOptions)
-    this.element.removeEventListener(
-      'touchstart',
-      this.onTouchStart,
-      listenerOptions
-    )
-    this.element.removeEventListener(
-      'touchmove',
-      this.onTouchMove,
-      listenerOptions
-    )
-    this.element.removeEventListener(
-      'touchend',
-      this.onTouchEnd,
-      listenerOptions
-    )
+    this.abortController.abort()
   }
 
   /**

@@ -1,6 +1,6 @@
 import type Lenis from 'lenis'
 import type { ScrollCallback } from 'lenis'
-import { useContext, useEffect } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 
 import { LenisContext, rootLenisContextStore } from './provider'
 import { useStore } from './store'
@@ -63,16 +63,58 @@ export function useLenis(
 
   const { lenis, addCallback, removeCallback } = currentContext
 
+  const activeRef = useRef<{
+    lenis?: Lenis
+    addCallback?: LenisContextValue['addCallback']
+    removeCallback?: LenisContextValue['removeCallback']
+    priority: number
+    callback?: ScrollCallback
+    deps: unknown[]
+  } | null>(null)
+
   useEffect(() => {
-    if (!(callback && addCallback && removeCallback && lenis)) return
+    const prev = activeRef.current
+    const unchanged =
+      prev !== null &&
+      prev.lenis === lenis &&
+      prev.addCallback === addCallback &&
+      prev.removeCallback === removeCallback &&
+      prev.priority === priority &&
+      prev.callback === callback &&
+      prev.deps.length === deps.length &&
+      deps.every((dep, i) => Object.is(dep, prev.deps[i]))
 
-    addCallback(callback, priority)
-    callback(lenis)
+    if (unchanged) return
 
-    return () => {
-      removeCallback(callback)
+    if (prev?.removeCallback && prev.callback) {
+      prev.removeCallback(prev.callback)
     }
-  }, [lenis, addCallback, removeCallback, priority, ...deps, callback])
+
+    if (callback && addCallback && removeCallback && lenis) {
+      addCallback(callback, priority)
+      callback(lenis)
+      activeRef.current = {
+        lenis,
+        addCallback,
+        removeCallback,
+        priority,
+        callback,
+        deps,
+      }
+    } else {
+      activeRef.current = null
+    }
+  })
+
+  useEffect(() => {
+    return () => {
+      const prev = activeRef.current
+      if (prev?.removeCallback && prev.callback) {
+        prev.removeCallback(prev.callback)
+      }
+      activeRef.current = null
+    }
+  }, [])
 
   return lenis
 }

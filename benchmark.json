@@ -1,0 +1,70 @@
+{
+  "project": "lenis",
+  "nullaRevision": "f0d7f42a444b19831d159b8eab5847d345ecfa5b",
+  "measuredAt": "2026-12-09T14:04:33.231Z",
+  "device": {
+    "floor": "Base iPhone (not measured on device here; measured on local dev host)",
+    "host": "darwin arm64 (Apple M1 Max)",
+    "real": false
+  },
+  "artifacts": {
+    "dist/lenis.mjs": {
+      "rawBytes": 39760,
+      "gzipBytes": 10273,
+      "brotliBytes": 8966
+    },
+    "dist/lenis.min.js": {
+      "rawBytes": 22251,
+      "gzipBytes": 6364,
+      "brotliBytes": 5711
+    },
+    "dist/lenis-snap.mjs": {
+      "rawBytes": 10229,
+      "gzipBytes": 2890,
+      "brotliBytes": 2528
+    },
+    "dist/lenis-snap.min.js": {
+      "rawBytes": 5916,
+      "gzipBytes": 2032,
+      "brotliBytes": 1825
+    },
+    "dist/lenis-react.mjs": {
+      "rawBytes": 5917,
+      "gzipBytes": 1844,
+      "brotliBytes": 1604
+    },
+    "dist/lenis-vue.mjs": {
+      "rawBytes": 4114,
+      "gzipBytes": 1326,
+      "brotliBytes": 1168
+    },
+    "dist/lenis.css": {
+      "rawBytes": 513,
+      "gzipBytes": 242,
+      "brotliBytes": 193
+    }
+  },
+  "hotPaths": {
+    "animateLerp": {
+      "medianMs": 1.344,
+      "minMs": 1.328,
+      "maxMs": 3.213,
+      "runs": 5,
+      "iterations": 200000
+    },
+    "emitNoListeners": {
+      "medianMs": 0.078,
+      "minMs": 0.077,
+      "maxMs": 1.596,
+      "runs": 5,
+      "iterations": 500000
+    },
+    "emitOneListener": {
+      "medianMs": 2.99,
+      "minMs": 2.946,
+      "maxMs": 7.302,
+      "runs": 5,
+      "iterations": 500000
+    }
+  }
+}
