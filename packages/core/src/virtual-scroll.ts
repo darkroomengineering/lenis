@@ -141,7 +141,13 @@ export class VirtualScroll {
 
   /** Event handler for 'wheel' event */
   onWheel = (event: WheelEvent) => {
-    let { deltaX, deltaY, deltaMode } = event
+    // deltaMode has to be read before the deltas. Firefox reports a mouse
+    // wheel in lines, but an event whose deltas are read first answers in
+    // pixels instead (and deltaMode then says pixels), converted with a line
+    // height Firefox takes from the page. The wheel step would then depend on
+    // the page instead of LINE_HEIGHT (#131)
+    const { deltaMode } = event
+    let { deltaX, deltaY } = event
 
     const multiplierX = getDeltaMultiplier(deltaMode, this.window.width)
     const multiplierY = getDeltaMultiplier(deltaMode, this.window.height)
