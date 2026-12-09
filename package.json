@@ -38,6 +38,7 @@
     "dev:nuxt": "bun --filter playground-nuxt dev",
     "check": "vp check",
     "test": "vp test run",
+    "benchmark": "bun scripts/benchmark.mjs --write",
     "readme": "node ./scripts/update-readme.js",
     "version:dev": "npm version prerelease --preid dev --force --no-git-tag-version",
     "version:patch": "npm version patch --force --no-git-tag-version",
