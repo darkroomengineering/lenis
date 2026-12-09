@@ -183,7 +183,7 @@ class Axis {
       return wrapper.scrollX ?? wrapper.scrollLeft;
     }
     const scroll = wrapper.scrollY ?? wrapper.scrollTop;
-    return scroll < 0 && scroll >= PAST_TOP ? 0 : scroll;
+    return wrapper === window && scroll < 0 && scroll >= PAST_TOP ? 0 : scroll;
   }
   get scroll() {
     return this.lenis.options.infinite ? modulo(this.rawScroll, this.maxScroll) : this.rawScroll;
@@ -433,10 +433,15 @@ class VelocityTracker {
     this.add(0, time);
   }
   add(delta, time) {
-    if (time - this.times.at(-1) > STALE_TIME) {
+    const last = this.times.length - 1;
+    if (last >= 0 && time - this.times[last] > STALE_TIME) {
       this.times.length = this.positions.length = 0;
     }
     this.position += delta;
+    if (last >= 0 && time === this.times[last]) {
+      this.positions[last] = this.position;
+      return;
+    }
     this.times.push(time);
     this.positions.push(this.position);
     if (this.times.length > HISTORY_SIZE) {
@@ -512,7 +517,10 @@ class VelocityTracker {
     const t2x = st2x - st2 * sx / count;
     const t2t2 = st4 - st2 * st2 / count;
     const denominator = tt * t2t2 - tt2 * tt2;
-    return denominator === 0 ? 0 : (tx * t2t2 - t2x * tt2) / denominator;
+    if (Math.abs(denominator) <= 0.000000001 * tt * t2t2) {
+      return tt > 0 ? tx / tt : 0;
+    }
+    return (tx * t2t2 - t2x * tt2) / denominator;
   }
 }
 function glide(velocity, rate, room = Number.POSITIVE_INFINITY) {
@@ -1270,7 +1278,7 @@ class Lenis {
       return emitGesture(true);
     }
     if (event.type === "touchmove" && this._isTouchStart) {
-      if (this.y.isScrollable && this.y.maxScroll - this.y.rawScroll <= 1) {
+      if (this.options.touch.smooth === true && this.y.isScrollable && this.y.maxScroll - this.y.rawScroll <= 1) {
         this.scrollingBox.resize();
       }
       for (const entry of axes) {
@@ -1325,13 +1333,13 @@ class Lenis {
       axes.forEach(({ axis }, i) => {
         if (!axis.isScrollable)
           return;
-        axis.rawScroll = axis.rawTargetScroll;
         let room = Number.POSITIVE_INFINITY;
         if (!this.options.infinite) {
           room = velocities[i] > 0 ? axis.maxScroll - axis.rawTargetScroll : axis.rawTargetScroll;
         }
         const fling = physics === "android" ? androidFling(velocities[i], room) : glide(velocities[i], decelerationRate, room);
         if (fling) {
+          axis.rawScroll = axis.rawTargetScroll;
           this.scrollAxisTo(axis, axis.rawTargetScroll + fling.distance, {
             programmatic: false,
             duration: fling.duration,

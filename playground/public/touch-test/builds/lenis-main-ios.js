@@ -194,10 +194,15 @@ class VelocityTracker {
     this.add(0, time);
   }
   add(delta, time) {
-    if (time - this.times.at(-1) > STALE_TIME) {
+    const last = this.times.length - 1;
+    if (last >= 0 && time - this.times[last] > STALE_TIME) {
       this.times.length = this.positions.length = 0;
     }
     this.position += delta;
+    if (last >= 0 && time === this.times[last]) {
+      this.positions[last] = this.position;
+      return;
+    }
     this.times.push(time);
     this.positions.push(this.position);
     if (this.times.length > HISTORY_SIZE) {
@@ -273,7 +278,10 @@ class VelocityTracker {
     const t2x = st2x - st2 * sx / count;
     const t2t2 = st4 - st2 * st2 / count;
     const denominator = tt * t2t2 - tt2 * tt2;
-    return denominator === 0 ? 0 : (tx * t2t2 - t2x * tt2) / denominator;
+    if (Math.abs(denominator) <= 0.000000001 * tt * t2t2) {
+      return tt > 0 ? tx / tt : 0;
+    }
+    return (tx * t2t2 - t2x * tt2) / denominator;
   }
 }
 function glide(velocity, rate, room = Number.POSITIVE_INFINITY) {
@@ -451,9 +459,7 @@ class Lenis {
   _resetVelocityTimeout = null;
   _rafId = null;
   _isDraggingSelection = false;
-  _isTouchStart = false;
-  _isNativeTouch = false;
-  _edgeTravel = 0;
+  _touch = { is: "lenis" };
   nestedInstances = new Set;
   _nestedSweepFrame = 0;
   _adopter = null;
@@ -730,9 +736,7 @@ class Lenis {
     this.isTouching = event.type === "touchstart" || event.type === "touchmove";
     if (event.type === "touchstart") {
       this.velocityTracker.reset(event.timeStamp);
-      this._isTouchStart = true;
-      this._isNativeTouch = false;
-      this._edgeTravel = 0;
+      this._touch = { is: "pending", travel: 0 };
     }
     const isClickOrTap = deltaX === 0 && deltaY === 0;
     const isTapToStop = this.options.syncTouch && isTouch && event.type === "touchstart" && isClickOrTap && !this.isStopped && !this.isLocked;
@@ -775,32 +779,33 @@ class Lenis {
     } else if (this.options.gestureOrientation === "horizontal") {
       delta = deltaX;
     }
-    if (event.type === "touchend" && this._isTouchStart) {
-      this._isTouchStart = false;
+    if (event.type === "touchend" && this._touch.is === "pending") {
+      this._touch = { is: "lenis" };
       return;
     }
-    if (event.type === "touchmove" && this._isTouchStart) {
-      if (this.limit - this.actualScroll <= 1)
+    if (event.type === "touchmove" && this._touch.is === "pending") {
+      const travel = this._touch.travel + delta;
+      if (this.options.syncTouch && this.limit - this.actualScroll <= 1) {
         this.dimensions.resize();
+      }
       const atStart = this.actualScroll <= 0;
-      const atEnd = this.limit - this.actualScroll <= 1;
-      this._edgeTravel += delta;
-      if (!(this.options.syncTouch && this.options.overscroll && !this.options.infinite && this.options.wrapper === window && !this.isStopped && !this.isLocked && (atStart || atEnd && this.isHorizontal))) {
-        this._isTouchStart = false;
+      const leavesAtEnd = this.isHorizontal && this.limit - this.actualScroll <= 1;
+      if (!(this.options.syncTouch && this.options.overscroll && !this.options.infinite && this.options.wrapper === window && !this.isStopped && !this.isLocked && (atStart || leavesAtEnd))) {
+        this._touch = { is: "lenis" };
       } else {
-        const isAway = this._edgeTravel < 0 ? atStart : atEnd;
-        if (event.cancelable && (this._edgeTravel === 0 || isAway && Math.abs(this._edgeTravel) < EDGE_SLOP)) {
+        const isAway = travel < 0 ? atStart : leavesAtEnd;
+        if (event.cancelable && (travel === 0 || isAway && Math.abs(travel) < EDGE_SLOP)) {
+          this._touch = { is: "pending", travel };
           return;
         }
-        this._isTouchStart = false;
-        this._isNativeTouch = isAway;
-        delta = this._edgeTravel;
+        this._touch = { is: isAway ? "native" : "lenis" };
+        delta = travel;
       }
     }
     if (this.options.syncTouch && event.type === "touchmove" && !event.cancelable) {
-      this._isNativeTouch = true;
+      this._touch = { is: "native" };
     }
-    const isSmooth = this.options.syncTouch && isTouch && !this._isNativeTouch || this.options.smoothWheel && isWheel;
+    const isSmooth = this.options.syncTouch && isTouch && this._touch.is !== "native" || this.options.smoothWheel && isWheel;
     const isNativePan = !isSmooth && event.type === "touchmove" && !event.cancelable;
     if (this.isStopped || this.isLocked && !isNativePan) {
       if (event.cancelable) {
@@ -830,13 +835,13 @@ class Lenis {
       const velocity = this.velocityTracker.release(event.timeStamp, physics);
       if (this.prefersReducedMotion || physics === "ios" && Math.abs(velocity) < MIN_FLING_VELOCITY)
         return;
-      this.animatedScroll = this.targetScroll;
       let room = Number.POSITIVE_INFINITY;
       if (!this.options.infinite) {
         room = velocity > 0 ? this.limit - this.targetScroll : this.targetScroll;
       }
       const fling = physics === "android" ? androidFling(velocity, room) : glide(velocity, DECELERATION_RATE, room);
       if (fling) {
+        this.animatedScroll = this.targetScroll;
         this.scrollTo(this.targetScroll + fling.distance, {
           programmatic: false,
           duration: fling.duration,
@@ -1312,7 +1317,7 @@ class Lenis {
       return wrapper.scrollX ?? wrapper.scrollLeft;
     }
     const scroll = wrapper.scrollY ?? wrapper.scrollTop;
-    return scroll < 0 && scroll >= PAST_TOP ? 0 : scroll;
+    return wrapper === window && scroll < 0 && scroll >= PAST_TOP ? 0 : scroll;
   }
   get scroll() {
     return this.options.infinite ? modulo(this.animatedScroll, this.limit) : this.animatedScroll;
