@@ -128,18 +128,25 @@ export type LenisOptions = {
    */
   smoothWheel?: boolean
   /**
-   * Mimic touch device scroll while allowing scroll sync
+   * Drive touch scrolling with the platform's own physics while allowing
+   * scroll sync. The page follows the finger 1:1 and keeps going on release
+   * like iOS (`UIScrollView`) or, on Android, like Android's fling. A pull
+   * down from the top of the page is left to the browser (pull to refresh,
+   * rubber band), see `overscroll`; at the bottom the page stops
    * @default false
    */
   syncTouch?: boolean
   /**
-   * Linear interpolation (lerp) intensity (between 0 and 1)
-   * @default 0.075
+   * Linear interpolation (lerp) intensity (between 0 and 1) of the previous
+   * `syncTouch` inertia. Setting it brings that inertia back instead of the
+   * native physics (it was `0.075`)
+   * @deprecated the release follows the platform's physics
    */
   syncTouchLerp?: number
   /**
-   * Manage the the strength of `syncTouch` inertia
-   * @default 1.7
+   * The strength of the previous `syncTouch` inertia. Setting it brings that
+   * inertia back instead of the native physics (it was `1.7`)
+   * @deprecated the release follows the platform's physics
    */
   touchInertiaExponent?: number
   /**
@@ -196,6 +203,11 @@ export type LenisOptions = {
   virtualScroll?: (data: VirtualScrollData) => boolean
   /**
    * Wether or not to enable overscroll on a nested Lenis instance, similar to CSS overscroll-behavior (https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior)
+   *
+   * With `syncTouch`, a touch that starts at the top of the page and pulls
+   * down, or at either end of a horizontal page and pulls past it, is left to
+   * the browser (pull to refresh, iOS rubber band, swipe navigation). `false`
+   * keeps it in Lenis. A pull past the bottom is always Lenis's
    * @default true
    */
   overscroll?: boolean

@@ -2,6 +2,13 @@ import { version } from '../../../package.json'
 import { Animate } from './animate'
 import { Dimensions } from './dimensions'
 import { Emitter } from './emitter'
+import {
+  androidFling,
+  DECELERATION_RATE,
+  glide,
+  MIN_FLING_VELOCITY,
+  VelocityTracker,
+} from './inertia'
 import { clamp, modulo } from './maths'
 import type {
   LenisEvent,
@@ -26,6 +33,31 @@ import { VirtualScroll } from './virtual-scroll'
 type OptionalPick<T, F extends keyof T> = Omit<T, F> & Partial<Pick<T, F>>
 
 const defaultEasing = (t: number) => Math.min(1, 1.001 - 2 ** (-10 * t))
+/**
+ * A touch that starts at a page edge is Lenis's or the browser's once it has
+ * moved this far (px). Under what browsers wait before they pan (10px on iOS,
+ * more on Android), over the jitter of a finger that lands.
+ */
+const EDGE_SLOP = 4
+/**
+ * What is written to scroll the window to its top. On iOS before 27, Safari
+ * does not move the page for a write of 0 that starts closer to the top than
+ * its top inset (47px on an iPhone 16e): the page reads 0 and the screen stays
+ * where the frame before left it, until the next scroll. That is where a glide
+ * cut by the top of the page ends. A position past the top is clamped to 0 by
+ * every browser, and that write does land.
+ */
+const PAST_TOP = -1
+
+/**
+ * Whose a touch is. `pending` from the touchstart until its first moves tell:
+ * at a page edge that takes `travel` px. `native`: left to the browser (pull to
+ * refresh, overscroll), or a pan it already started, until the finger lifts.
+ */
+type TouchOwner =
+  | { is: 'pending'; travel: number }
+  | { is: 'lenis' }
+  | { is: 'native' }
 
 // Every live instance keyed by its root element: the lookup behind `Lenis.get`
 // and the guard that keeps `allowNestedScroll: 'smooth'` from adopting an
@@ -41,6 +73,7 @@ export class Lenis {
   private _resetVelocityTimeout: ReturnType<typeof setTimeout> | null = null
   private _rafId: number | null = null
   private _isDraggingSelection = false // true while a touch is dragging an iOS selection handle
+  private _touch: TouchOwner = { is: 'lenis' }
   // Instances adopted via `allowNestedScroll: 'smooth'`, advanced by this instance's raf
   private readonly nestedInstances = new Set<Lenis>()
   private _nestedSweepFrame = 0 // frame counter gating the disconnect sweep
@@ -59,6 +92,8 @@ export class Lenis {
    * Whether or not the device is running iOS
    */
   isIos: boolean
+  private readonly isAndroid: boolean
+  private _wroteTop = false
   /**
    * The time in ms since the lenis instance was created
    */
@@ -93,6 +128,8 @@ export class Lenis {
     Required<LenisOptions>,
     | 'duration'
     | 'easing'
+    | 'syncTouchLerp'
+    | 'touchInertiaExponent'
     | 'prevent'
     | 'virtualScroll'
     | '__experimental__naiveDimensions'
@@ -108,6 +145,8 @@ export class Lenis {
 
   // These are instanciated here as they don't need information from the options
   private readonly animate = new Animate()
+  // release velocity of the held touch (`syncTouch`)
+  private readonly velocityTracker = new VelocityTracker()
   private readonly emitter = new Emitter()
   // These are instanciated in the constructor as they need information from the options
   readonly dimensions: Dimensions // This is not private because it's used in the Snap class
@@ -129,8 +168,8 @@ export class Lenis {
     eventsTarget = wrapper,
     smoothWheel = true,
     syncTouch = false,
-    syncTouchLerp = 0.075,
-    touchInertiaExponent = 1.7,
+    syncTouchLerp,
+    touchInertiaExponent,
     duration, // in seconds
     easing,
     lerp = 0.1,
@@ -170,6 +209,7 @@ export class Lenis {
     }
 
     this.isIos = /(iPad|iPhone|iPod)/g.test(navigator.userAgent)
+    this.isAndroid = /android/i.test(navigator.userAgent)
 
     // Check if wrapper is <html>, fallback to window
     if (!wrapper || wrapper === document.documentElement) {
@@ -383,11 +423,25 @@ export class Lenis {
   private setScroll(scroll: number) {
     // behavior: 'instant' bypasses the scroll-behavior CSS property
 
+    const { wrapper } = this.options
+
     if (this.isHorizontal) {
-      this.options.wrapper.scrollTo({ left: scroll, behavior: 'instant' })
-    } else {
-      this.options.wrapper.scrollTo({ top: scroll, behavior: 'instant' })
+      wrapper.scrollTo({ left: scroll, behavior: 'instant' })
+      return
     }
+
+    if (scroll < 1 && wrapper === window) {
+      // once: a second write on top of the first can leave iOS 27 resting on
+      // PAST_TOP. `scrollY` runs a frame behind on older iOS, so it is only
+      // trusted to say the page is there when the last write was the top too
+      if (this._wroteTop && window.scrollY <= 0) return
+      this._wroteTop = true
+      wrapper.scrollTo({ top: PAST_TOP, behavior: 'instant' })
+      return
+    }
+
+    this._wroteTop = false
+    wrapper.scrollTo({ top: scroll, behavior: 'instant' })
   }
 
   private onClick = (event: PointerEvent | MouseEvent) => {
@@ -509,6 +563,11 @@ export class Lenis {
 
     this.isTouching = event.type === 'touchstart' || event.type === 'touchmove'
 
+    if (event.type === 'touchstart') {
+      this.velocityTracker.reset(event.timeStamp)
+      this._touch = { is: 'pending', travel: 0 }
+    }
+
     const isClickOrTap = deltaX === 0 && deltaY === 0
 
     const isTapToStop =
@@ -612,8 +671,81 @@ export class Lenis {
       return
     }
 
+    let delta = deltaY
+    if (this.options.gestureOrientation === 'both') {
+      delta = Math.abs(deltaY) > Math.abs(deltaX) ? deltaY : deltaX
+    } else if (this.options.gestureOrientation === 'horizontal') {
+      delta = deltaX
+    }
+
+    // A touch that starts at the top of the page and pulls down, or at either
+    // end of a horizontal page and pulls past it, is left to the browser: pull
+    // to refresh, the rubber band on iOS, swipe navigation. Once the browser pans, the touch is its own until the finger
+    // lifts, so the side is chosen once. Into the page, Lenis takes it on the
+    // first move: a move left alone lets the browser start its pan, and a slow
+    // drag would be the browser's. Past the edge, the browser gets it after
+    // EDGE_SLOP px of travel, because the first touchmove can be a jitter the
+    // other way. Until then the moves go by untouched, and the browser doesn't
+    // pan within its own, larger slop.
+    if (event.type === 'touchend' && this._touch.is === 'pending') {
+      // lifted before it went either way: nothing moved, nothing to release
+      this._touch = { is: 'lenis' }
+      return
+    }
+    if (event.type === 'touchmove' && this._touch.is === 'pending') {
+      const travel = this._touch.travel + delta
+
+      // Lenis keeps a touch at the end of the page, so that end has to be the
+      // page's own: a limit measured before the page grew would hold the
+      // finger there, where the browser used to scroll on
+      if (this.options.syncTouch && this.limit - this.actualScroll <= 1) {
+        this.dimensions.resize()
+      }
+
+      const atStart = this.actualScroll <= 0
+      // the end of a vertical page has nothing of the browser's to leave the
+      // touch to, only a rubber band that moves the page without Lenis
+      const leavesAtEnd =
+        this.isHorizontal && this.limit - this.actualScroll <= 1
+      if (
+        !(
+          this.options.syncTouch &&
+          this.options.overscroll &&
+          !this.options.infinite &&
+          this.options.wrapper === window &&
+          !this.isStopped &&
+          !this.isLocked &&
+          (atStart || leavesAtEnd)
+        )
+      ) {
+        this._touch = { is: 'lenis' }
+      } else {
+        // past the edge it started on
+        const isAway = travel < 0 ? atStart : leavesAtEnd
+        if (
+          event.cancelable &&
+          (travel === 0 || (isAway && Math.abs(travel) < EDGE_SLOP))
+        ) {
+          this._touch = { is: 'pending', travel }
+          return
+        }
+        this._touch = { is: isAway ? 'native' : 'lenis' }
+        // Lenis takes the touch from where it started
+        delta = travel
+      }
+    }
+
+    // a touchmove that can't be cancelled is a pan the browser already started
+    if (
+      this.options.syncTouch &&
+      event.type === 'touchmove' &&
+      !event.cancelable
+    ) {
+      this._touch = { is: 'native' }
+    }
+
     const isSmooth =
-      (this.options.syncTouch && isTouch) ||
+      (this.options.syncTouch && isTouch && this._touch.is !== 'native') ||
       (this.options.smoothWheel && isWheel)
 
     // A native touch pan that is already under way can't be stopped: its
@@ -643,13 +775,6 @@ export class Lenis {
       return
     }
 
-    let delta = deltaY
-    if (this.options.gestureOrientation === 'both') {
-      delta = Math.abs(deltaY) > Math.abs(deltaX) ? deltaY : deltaX
-    } else if (this.options.gestureOrientation === 'horizontal') {
-      delta = deltaX
-    }
-
     if (
       !this.options.overscroll ||
       this.options.infinite ||
@@ -674,19 +799,63 @@ export class Lenis {
     const isSyncTouch = isTouch && this.options.syncTouch
     const isTouchEnd = isTouch && event.type === 'touchend'
 
+    // `syncTouchLerp` and `touchInertiaExponent` keep the release they tuned
+    const hasLegacyInertia =
+      this.options.syncTouchLerp !== undefined ||
+      this.options.touchInertiaExponent !== undefined
+
+    if (isSyncTouch && isTouchEnd && !hasLegacyInertia) {
+      // The platform's own release. iOS (UIScrollView): under
+      // MIN_FLING_VELOCITY the scroll stops where the finger left it, otherwise
+      // it glides on its decay curve. Android: it flings on its Scroller's
+      // spline.
+      const physics = this.isAndroid ? 'android' : 'ios'
+      const velocity = this.velocityTracker.release(event.timeStamp, physics)
+      if (
+        this.prefersReducedMotion ||
+        (physics === 'ios' && Math.abs(velocity) < MIN_FLING_VELOCITY)
+      )
+        return
+
+      // no rubber-banding: the glide stops at the limit, still at speed
+      let room = Number.POSITIVE_INFINITY
+      if (!this.options.infinite) {
+        room = velocity > 0 ? this.limit - this.targetScroll : this.targetScroll
+      }
+      const fling =
+        physics === 'android'
+          ? androidFling(velocity, room)
+          : glide(velocity, DECELERATION_RATE, room)
+      if (fling) {
+        // the glide leaves from where the finger left the page: its last move
+        // may not have been drawn yet
+        this.animatedScroll = this.targetScroll
+        this.scrollTo(this.targetScroll + fling.distance, {
+          programmatic: false,
+          duration: fling.duration,
+          easing: fling.easing,
+        })
+      }
+      return
+    }
+
+    if (isSyncTouch && !isTouchEnd) {
+      this.velocityTracker.add(delta, event.timeStamp)
+    }
+
     const hasTouchInertia = isTouchEnd
 
     if (hasTouchInertia) {
       delta =
         Math.sign(delta) *
-        Math.abs(this.velocity) ** this.options.touchInertiaExponent
+        Math.abs(this.velocity) ** (this.options.touchInertiaExponent ?? 1.7)
     }
 
     this.scrollTo(this.targetScroll + delta, {
       programmatic: false,
       ...(isSyncTouch
         ? {
-            lerp: hasTouchInertia ? this.options.syncTouchLerp : 1,
+            lerp: hasTouchInertia ? (this.options.syncTouchLerp ?? 0.075) : 1,
           }
         : {
             lerp: this.options.lerp,
@@ -711,6 +880,19 @@ export class Lenis {
   }
 
   private onNativeScroll = () => {
+    // the top that Lenis wrote, reported back: not a scroll of the browser's.
+    // iOS sends two events for it (PAST_TOP, then 0), one more than the flag
+    // below takes, and the second put Lenis in its 'native' state for 400ms
+    if (
+      this.isScrolling === false &&
+      this._wroteTop &&
+      this.actualScroll === 0 &&
+      Math.abs(this.animatedScroll) < 1
+    ) {
+      this._preventNextNativeScrollEvent = false
+      return
+    }
+
     if (this._resetVelocityTimeout !== null) {
       clearTimeout(this._resetVelocityTimeout)
       this._resetVelocityTimeout = null
@@ -1393,9 +1575,15 @@ export class Lenis {
     // it has to be this way because of DOCTYPE declaration
     const wrapper = this.options.wrapper as Window | HTMLElement
 
-    return this.isHorizontal
-      ? ((wrapper as Window).scrollX ?? (wrapper as HTMLElement).scrollLeft)
-      : ((wrapper as Window).scrollY ?? (wrapper as HTMLElement).scrollTop)
+    if (this.isHorizontal) {
+      return (wrapper as Window).scrollX ?? (wrapper as HTMLElement).scrollLeft
+    }
+
+    const scroll =
+      (wrapper as Window).scrollY ?? (wrapper as HTMLElement).scrollTop
+
+    // iOS reads PAST_TOP back for a frame or two before it settles on 0
+    return wrapper === window && scroll < 0 && scroll >= PAST_TOP ? 0 : scroll
   }
 
   /**

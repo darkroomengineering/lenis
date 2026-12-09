@@ -277,7 +277,7 @@ If the router does not reset scroll and nothing else scrolls the page on navigat
 - `duration` (seconds) and `easing`: time-based animation. Setting either one switches Lenis to it and `lerp` is ignored; a missing half gets a default (`duration: 1` or the built-in easing).
 - `wheelMultiplier`, `touchMultiplier`: input speed.
 - `orientation` (`'vertical'` or `'horizontal'`) and `gestureOrientation` (`'vertical'`, `'horizontal'`, `'both'`).
-- `syncTouch`: smooth touch input as well. Off by default because native touch scrolling already feels right, and it can be unstable on iOS before 16.
+- `syncTouch`: drive touch input as well, for effects that must stay in sync with the scroll on touch devices. The page follows the finger 1:1 and the release uses the platform's own physics (iOS's deceleration, Android's fling), so it feels like native scrolling; pull to refresh and the iOS rubber band at the top of the page still work, and the page stops at the bottom without a bounce. Off by default because native touch scrolling needs no help, and it can be unstable on iOS before 16. `syncTouchLerp` and `touchInertiaExponent` are deprecated: setting either brings back the previous inertia.
 - `infinite`: loop the scroll. Needs `syncTouch: true` on touch devices.
 - `wrapper` and `content`: scroll an element instead of the window.
 - `respectReducedMotion` (default `true`): when the user prefers reduced motion, Lenis stops smoothing and makes `scrollTo` instant, but keeps running so scroll sync still works. Leave it on. Check `lenis.prefersReducedMotion` to tone down your own animations.
