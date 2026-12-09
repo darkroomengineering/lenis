@@ -96,6 +96,29 @@ for (let t = 8; t <= 120; t += 8) {
 near(steady.release(120, 'android'), 2, 1e-9, 'lsq2 steady')
 near(slowing.release(120, 'android'), 2 - 0.01 * 120, 1e-9, 'lsq2 slowing')
 near(steady.release(161, 'android'), 0, 0, 'lsq2 stale')
+
+// two moves at the same time are one position: a parabola through a vertical
+// step came out at -4 px/ms here, a fling the wrong way
+const same = new VelocityTracker()
+same.reset(0)
+same.add(20.1, 16.3)
+same.add(10.6, 16.3)
+near(same.release(16.3, 'android'), 30.7 / 16.3, 1e-9, 'lsq2 same time')
+near(same.release(16.3, 'ios'), 30.7 / 16.3, 1e-9, 'recurrence same time')
+// and times a rounding error apart, which no equality check catches
+const close = new VelocityTracker()
+close.reset(0)
+close.add(20.1, 16.3)
+close.add(10.6, 16.3 + 1e-9)
+const closeVelocity = close.release(16.3 + 1e-9, 'android')
+if (!(closeVelocity > 0 && closeVelocity < 4)) {
+  throw new Error(`lsq2 close times: ${closeVelocity}`)
+}
+// a first move without a touchstart before it is the first sample
+const bare = new VelocityTracker()
+bare.add(10, 5)
+bare.add(10, 10)
+near(bare.release(10, 'android'), 2, 1e-9, 'lsq2 without reset')
 // a pause longer than 40ms forgets what came before it
 steady.add(1, 170)
 steady.add(1, 180)

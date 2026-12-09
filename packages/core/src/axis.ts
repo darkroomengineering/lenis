@@ -156,7 +156,7 @@ export class Axis {
       (wrapper as Window).scrollY ?? (wrapper as HTMLElement).scrollTop
 
     // iOS reads PAST_TOP back for a frame or two before it settles on 0
-    return scroll < 0 && scroll >= PAST_TOP ? 0 : scroll
+    return wrapper === window && scroll < 0 && scroll >= PAST_TOP ? 0 : scroll
   }
 
   /**

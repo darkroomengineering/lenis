@@ -54,11 +54,19 @@ export class VelocityTracker {
 
   /** The pointer moved by `delta` px at `time` */
   add(delta: number, time: number) {
+    const last = this.times.length - 1
     // it had stopped: start over from where it rested
-    if (time - this.times.at(-1)! > STALE_TIME) {
+    if (last >= 0 && time - this.times[last]! > STALE_TIME) {
       this.times.length = this.positions.length = 0
     }
     this.position += delta
+    // two moves at the same time are one position: a coarse clock, or moves
+    // the browser delivered together. Kept apart they are a vertical step,
+    // which no curve fits
+    if (last >= 0 && time === this.times[last]) {
+      this.positions[last] = this.position
+      return
+    }
     this.times.push(time)
     this.positions.push(this.position)
     if (this.times.length > HISTORY_SIZE) {
@@ -140,7 +148,13 @@ export class VelocityTracker {
     const t2x = st2x - (st2 * sx) / count
     const t2t2 = st4 - (st2 * st2) / count
     const denominator = tt * t2t2 - tt2 * tt2
-    return denominator === 0 ? 0 : (tx * t2t2 - t2x * tt2) / denominator
+    // no parabola through times that are (nearly) the same: rounding leaves a
+    // denominator next to 0 and a velocity of any size and sign. The line
+    // through them instead
+    if (Math.abs(denominator) <= 1e-9 * tt * t2t2) {
+      return tt > 0 ? tx / tt : 0
+    }
+    return (tx * t2t2 - t2x * tt2) / denominator
   }
 }
 

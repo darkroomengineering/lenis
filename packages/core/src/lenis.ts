@@ -936,7 +936,11 @@ export class Lenis {
       // Lenis keeps a touch at the end of the page, so that end has to be the
       // page's own: a limit measured before the page grew would hold the
       // finger there, where the browser used to scroll on
-      if (this.y.isScrollable && this.y.maxScroll - this.y.rawScroll <= 1) {
+      if (
+        this.options.touch.smooth === true &&
+        this.y.isScrollable &&
+        this.y.maxScroll - this.y.rawScroll <= 1
+      ) {
         this.scrollingBox.resize()
       }
 
@@ -1070,9 +1074,6 @@ export class Lenis {
         : this.options.touch
       axes.forEach(({ axis }, i) => {
         if (!axis.isScrollable) return
-        // the glide leaves from where the finger left the page: its last move
-        // may not have been drawn yet
-        axis.rawScroll = axis.rawTargetScroll
         // no rubber-banding: the glide stops at the limit, still at speed
         let room = Number.POSITIVE_INFINITY
         if (!this.options.infinite) {
@@ -1086,6 +1087,9 @@ export class Lenis {
             ? androidFling(velocities[i]!, room)
             : glide(velocities[i]!, decelerationRate!, room)
         if (fling) {
+          // the glide leaves from where the finger left the page: its last
+          // move may not have been drawn yet
+          axis.rawScroll = axis.rawTargetScroll
           this.scrollAxisTo(axis, axis.rawTargetScroll + fling.distance, {
             programmatic: false,
             duration: fling.duration,
