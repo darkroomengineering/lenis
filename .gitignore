@@ -46,6 +46,8 @@ packages/vue/dist/
 
 dist-new/
 dist/
+site/dist/
+site/.tmp-*
 
 .tldr/
 .tldrignore

@@ -1,0 +1,104 @@
+{
+  "schemaVersion": "2.0",
+  "project": "lenis",
+  "status": "draft",
+  "deviceProfiles": {
+    "desktop-chromium": {
+      "name": "Desktop Chromium (local macOS arm64, unthrottled)",
+      "tier": "full"
+    }
+  },
+  "routes": {
+    "/": {
+      "desktop-chromium": {
+        "cold": {
+          "content": {
+            "mainContentVisible": { "limit": 800, "unit": "ms" },
+            "firstInteractionResponse": { "limit": 100, "unit": "ms" },
+            "layoutShift": { "limit": 0.05, "unit": "score" },
+            "compressedJavaScript": { "limit": 25000, "unit": "bytes" },
+            "javaScriptExecution": { "limit": 60, "unit": "ms" },
+            "compressedTransfer": { "limit": 600000, "unit": "bytes" },
+            "requests": { "limit": 20, "unit": "count" }
+          }
+        },
+        "warm": {
+          "content": {
+            "mainContentVisible": { "limit": 500, "unit": "ms" },
+            "firstInteractionResponse": { "limit": 80, "unit": "ms" },
+            "layoutShift": { "limit": 0.05, "unit": "score" },
+            "compressedJavaScript": { "limit": 25000, "unit": "bytes" },
+            "javaScriptExecution": { "limit": 50, "unit": "ms" }
+          }
+        }
+      }
+    },
+    "/showcase": {
+      "desktop-chromium": {
+        "cold": {
+          "content": {
+            "mainContentVisible": { "limit": 900, "unit": "ms" },
+            "firstInteractionResponse": { "limit": 100, "unit": "ms" },
+            "layoutShift": { "limit": 0.05, "unit": "score" },
+            "compressedJavaScript": { "limit": 25000, "unit": "bytes" },
+            "javaScriptExecution": { "limit": 60, "unit": "ms" },
+            "requests": { "limit": 45, "unit": "count" }
+          }
+        },
+        "warm": {
+          "content": {
+            "mainContentVisible": { "limit": 600, "unit": "ms" },
+            "firstInteractionResponse": { "limit": 80, "unit": "ms" },
+            "layoutShift": { "limit": 0.05, "unit": "score" },
+            "compressedJavaScript": { "limit": 25000, "unit": "bytes" },
+            "javaScriptExecution": { "limit": 50, "unit": "ms" }
+          }
+        }
+      }
+    },
+    "/templates": {
+      "desktop-chromium": {
+        "cold": {
+          "content": {
+            "mainContentVisible": { "limit": 900, "unit": "ms" },
+            "firstInteractionResponse": { "limit": 100, "unit": "ms" },
+            "layoutShift": { "limit": 0.05, "unit": "score" },
+            "compressedJavaScript": { "limit": 25000, "unit": "bytes" },
+            "javaScriptExecution": { "limit": 60, "unit": "ms" }
+          }
+        },
+        "warm": {
+          "content": {
+            "mainContentVisible": { "limit": 600, "unit": "ms" },
+            "firstInteractionResponse": { "limit": 80, "unit": "ms" },
+            "layoutShift": { "limit": 0.05, "unit": "score" },
+            "compressedJavaScript": { "limit": 25000, "unit": "bytes" },
+            "javaScriptExecution": { "limit": 50, "unit": "ms" }
+          }
+        }
+      }
+    },
+    "/sponsor": {
+      "desktop-chromium": {
+        "cold": {
+          "content": {
+            "mainContentVisible": { "limit": 800, "unit": "ms" },
+            "firstInteractionResponse": { "limit": 100, "unit": "ms" },
+            "layoutShift": { "limit": 0.05, "unit": "score" },
+            "compressedJavaScript": { "limit": 25000, "unit": "bytes" },
+            "javaScriptExecution": { "limit": 60, "unit": "ms" }
+          }
+        },
+        "warm": {
+          "content": {
+            "mainContentVisible": { "limit": 500, "unit": "ms" },
+            "firstInteractionResponse": { "limit": 80, "unit": "ms" },
+            "layoutShift": { "limit": 0.05, "unit": "score" },
+            "compressedJavaScript": { "limit": 25000, "unit": "bytes" },
+            "javaScriptExecution": { "limit": 50, "unit": "ms" }
+          }
+        }
+      }
+    }
+  }
+}

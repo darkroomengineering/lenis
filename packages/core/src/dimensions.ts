@@ -1,13 +1,11 @@
-import { debounce } from './debounce'
+import { type DebouncedFunction, debounce } from './debounce'
 
 /**
  * Dimensions class to handle the size of the content and wrapper
  *
  * @example
  * const dimensions = new Dimensions(wrapper, content)
- * dimensions.on('resize', (e) => {
- *   console.log(e.width, e.height)
- * })
+ * dimensions.resize()
  */
 export class Dimensions {
   width = 0
@@ -15,10 +13,10 @@ export class Dimensions {
   scrollHeight = 0
   scrollWidth = 0
 
-  // These are instanciated in the constructor as they need information from the options
-  private debouncedResize?: (...args: unknown[]) => void
+  private debouncedResize?: DebouncedFunction<[]>
   private wrapperResizeObserver?: ResizeObserver
   private contentResizeObserver?: ResizeObserver
+  private abortController?: AbortController
 
   constructor(
     private wrapper: HTMLElement | Window | Element,
@@ -29,7 +27,10 @@ export class Dimensions {
       this.debouncedResize = debounce(this.resize, debounceValue)
 
       if (this.wrapper instanceof Window) {
-        window.addEventListener('resize', this.debouncedResize)
+        this.abortController = new AbortController()
+        window.addEventListener('resize', this.debouncedResize, {
+          signal: this.abortController.signal,
+        })
       } else {
         this.wrapperResizeObserver = new ResizeObserver(this.debouncedResize)
         this.wrapperResizeObserver.observe(this.wrapper)
@@ -43,12 +44,10 @@ export class Dimensions {
   }
 
   destroy() {
+    this.debouncedResize?.cancel()
+    this.abortController?.abort()
     this.wrapperResizeObserver?.disconnect()
     this.contentResizeObserver?.disconnect()
-
-    if (this.wrapper === window && this.debouncedResize) {
-      window.removeEventListener('resize', this.debouncedResize)
-    }
   }
 
   resize = () => {

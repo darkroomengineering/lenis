@@ -2,12 +2,25 @@ import { Emitter } from './emitter'
 import type { VirtualScrollCallback } from './types'
 
 const LINE_HEIGHT = 100 / 6
-const listenerOptions: AddEventListenerOptions = { passive: false }
 
 function getDeltaMultiplier(deltaMode: number, size: number): number {
   if (deltaMode === 1) return LINE_HEIGHT
   if (deltaMode === 2) return size
   return 1
+}
+
+function getTouchCoordinates(event: TouchEvent): {
+  clientX: number
+  clientY: number
+} {
+  const touch = event.targetTouches?.[0]
+  if (touch) return touch
+
+  if ('clientX' in event && 'clientY' in event) {
+    return event as unknown as { clientX: number; clientY: number }
+  }
+
+  return { clientX: 0, clientY: 0 }
 }
 
 export class VirtualScroll {
@@ -23,13 +36,20 @@ export class VirtualScroll {
     width: 0,
     height: 0,
   }
-  private emitter = new Emitter()
+  private readonly emitter = new Emitter()
+  private readonly abortController = new AbortController()
 
   constructor(
     private element: HTMLElement,
     private options = { wheelMultiplier: 1, touchMultiplier: 1 }
   ) {
-    window.addEventListener('resize', this.onWindowResize)
+    const { signal } = this.abortController
+    const listenerOptions: AddEventListenerOptions = {
+      passive: false,
+      signal,
+    }
+
+    window.addEventListener('resize', this.onWindowResize, { signal })
     this.onWindowResize()
 
     this.element.addEventListener('wheel', this.onWheel, listenerOptions)
@@ -59,25 +79,7 @@ export class VirtualScroll {
   /** Remove all event listeners and clean up */
   destroy() {
     this.emitter.destroy()
-
-    window.removeEventListener('resize', this.onWindowResize)
-
-    this.element.removeEventListener('wheel', this.onWheel, listenerOptions)
-    this.element.removeEventListener(
-      'touchstart',
-      this.onTouchStart,
-      listenerOptions
-    )
-    this.element.removeEventListener(
-      'touchmove',
-      this.onTouchMove,
-      listenerOptions
-    )
-    this.element.removeEventListener(
-      'touchend',
-      this.onTouchEnd,
-      listenerOptions
-    )
+    this.abortController.abort()
   }
 
   /**
@@ -86,18 +88,13 @@ export class VirtualScroll {
    * @param event Touch event
    */
   onTouchStart = (event: TouchEvent) => {
-    // @ts-expect-error - event.targetTouches is not defined
-    const { clientX, clientY } = event.targetTouches
-      ? event.targetTouches[0]
-      : event
+    const { clientX, clientY } = getTouchCoordinates(event)
 
     this.touchStart.x = clientX
     this.touchStart.y = clientY
 
-    this.lastDelta = {
-      x: 0,
-      y: 0,
-    }
+    this.lastDelta.x = 0
+    this.lastDelta.y = 0
 
     this.emitter.emit('scroll', {
       deltaX: 0,
@@ -108,10 +105,7 @@ export class VirtualScroll {
 
   /** Event handler for 'touchmove' event */
   onTouchMove = (event: TouchEvent) => {
-    // @ts-expect-error - event.targetTouches is not defined
-    const { clientX, clientY } = event.targetTouches
-      ? event.targetTouches[0]
-      : event
+    const { clientX, clientY } = getTouchCoordinates(event)
 
     const deltaX = -(clientX - this.touchStart.x) * this.options.touchMultiplier
     const deltaY = -(clientY - this.touchStart.y) * this.options.touchMultiplier
@@ -119,10 +113,8 @@ export class VirtualScroll {
     this.touchStart.x = clientX
     this.touchStart.y = clientY
 
-    this.lastDelta = {
-      x: deltaX,
-      y: deltaY,
-    }
+    this.lastDelta.x = deltaX
+    this.lastDelta.y = deltaY
 
     this.emitter.emit('scroll', {
       deltaX,
@@ -152,19 +144,14 @@ export class VirtualScroll {
     const multiplierX = getDeltaMultiplier(deltaMode, this.window.width)
     const multiplierY = getDeltaMultiplier(deltaMode, this.window.height)
 
-    deltaX *= multiplierX
-    deltaY *= multiplierY
-
-    deltaX *= this.options.wheelMultiplier
-    deltaY *= this.options.wheelMultiplier
+    deltaX *= multiplierX * this.options.wheelMultiplier
+    deltaY *= multiplierY * this.options.wheelMultiplier
 
     this.emitter.emit('scroll', { deltaX, deltaY, event })
   }
 
   onWindowResize = () => {
-    this.window = {
-      width: window.innerWidth,
-      height: window.innerHeight,
-    }
+    this.window.width = window.innerWidth
+    this.window.height = window.innerHeight
   }
 }

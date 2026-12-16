@@ -31,11 +31,13 @@ export class Animate {
   to = 0
   currentTime = 0
 
-  // These are instanciated in the fromTo method
+  // These are instantiated in the fromTo method
   lerp?: number
   duration?: number
   easing?: EasingFunction
   onUpdate?: OnUpdateCallback
+
+  private lambda = 0
 
   /**
    * Advance the animation by the given delta time
@@ -55,7 +57,7 @@ export class Animate {
       const easedProgress = completed ? 1 : this.easing(linearProgress)
       this.value = this.from + (this.to - this.from) * easedProgress
     } else if (this.lerp) {
-      this.value = damp(this.value, this.to, this.lerp * 60, deltaTime)
+      this.value = damp(this.value, this.to, this.lambda, deltaTime)
       if (Math.abs(this.to - this.value) < EPSILON) {
         this.value = this.to
         completed = true
@@ -95,6 +97,7 @@ export class Animate {
     this.from = this.value = from
     this.to = to
     this.lerp = lerp
+    this.lambda = lerp ? lerp * 60 : 0
     this.duration = duration
     this.easing = easing
     this.currentTime = 0

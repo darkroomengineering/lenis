@@ -1,5 +1,5 @@
 {
-  "exclude": ["dist", "playground", "website"],
+  "exclude": ["dist", "playground", "website", "site/dist"],
   "compilerOptions": {
     /* Base Options: */
     "skipLibCheck": true,
@@ -10,7 +10,7 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "moduleResolution": "Bundler",
-    "lib": ["ESNext", "DOM"],
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "rootDir": ".",
     "paths": {
       "lenis": ["./packages/core/index.ts"],

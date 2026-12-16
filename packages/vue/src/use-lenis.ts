@@ -39,8 +39,9 @@ export function useLenis(
 
   if (typeof window !== 'undefined') {
     // Wait two ticks to make sure the lenis instance is mounted
-    nextTick(() => {
-      nextTick(() => {
+    void nextTick()
+      .then(() => nextTick())
+      .then(() => {
         // @ts-expect-error - import.meta.env is available in vite and nuxt
         if (!lenis.value && import.meta.env.DEV) {
           console.warn(
@@ -48,7 +49,6 @@ export function useLenis(
           )
         }
       })
-    })
   }
 
   watch(
