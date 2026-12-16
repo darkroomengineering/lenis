@@ -171,6 +171,17 @@ export function createLenis(options: LenisCoreOptions = {}): LenisCore {
         return
       }
 
+      for (const node of e.composedPath()) {
+        if (
+          node instanceof HTMLElement &&
+          (node.hasAttribute('data-lenis-prevent') ||
+            node.hasAttribute('data-lenis-prevent-wheel'))
+        ) {
+          return
+        }
+        if (node === hooks.el) break
+      }
+
       // Read deltaMode before deltaY so Firefox reports lines instead of pixels (#131)
       const { deltaMode } = e
       let delta = e.deltaY

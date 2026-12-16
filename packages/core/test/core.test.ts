@@ -106,12 +106,35 @@ test('ctrl+wheel passes through for pinch-zoom', () => {
   expect(core.target).toBe(0)
 })
 
-test('prevent plugin skips [data-lenis-prevent] elements', () => {
+test('createLenis skips [data-lenis-prevent] and [data-lenis-prevent-wheel] out of the box', () => {
   const blocked = document.createElement('div')
   blocked.setAttribute('data-lenis-prevent', '')
+  const wheelBlocked = document.createElement('div')
+  wheelBlocked.setAttribute('data-lenis-prevent-wheel', '')
+  content.append(blocked, wheelBlocked)
+
+  core = createLenis()
+
+  for (const el of [blocked, wheelBlocked]) {
+    const event = new WheelEvent('wheel', {
+      deltaY: 150,
+      bubbles: true,
+      cancelable: true,
+    })
+    el.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(false)
+  }
+  expect(core.target).toBe(0)
+})
+
+test('prevent plugin skips elements matching a custom predicate', () => {
+  const blocked = document.createElement('div')
+  blocked.className = 'no-smooth'
   content.append(blocked)
 
-  core = createLenis({ plugins: [prevent()] })
+  core = createLenis({
+    plugins: [prevent((node) => node.classList.contains('no-smooth'))],
+  })
 
   const event = new WheelEvent('wheel', {
     deltaY: 150,

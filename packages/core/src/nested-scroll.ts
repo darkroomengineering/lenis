@@ -88,9 +88,7 @@ export function isNestedAdoptable(element: HTMLElement): boolean {
   // form fields and editable content keep their native scroll
   return !(
     element.isContentEditable ||
-    element instanceof HTMLInputElement ||
-    element instanceof HTMLTextAreaElement ||
-    element instanceof HTMLSelectElement
+    /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName)
   )
 }
 

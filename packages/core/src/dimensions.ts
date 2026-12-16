@@ -6,30 +6,43 @@ export class Dimensions {
   height = 0
   scrollHeight = 0
   scrollWidth = 0
+  readonly limit = { x: 0, y: 0 }
 
-  private debouncedResize?: DebouncedFunction<[]>
-  private resizeObserver?: ResizeObserver
-  private abortController?: AbortController
+  #wrapper: HTMLElement | Window | Element
+  #content: HTMLElement | Element
+  #debouncedResize?: DebouncedFunction<[]>
+  #resizeObserver?: ResizeObserver
+  #abortController?: AbortController
 
   constructor(
-    private wrapper: HTMLElement | Window | Element,
-    private content: HTMLElement | Element,
-    { autoResize = true, debounce: debounceValue = 250 } = {}
+    wrapper: HTMLElement | Window | Element,
+    content: HTMLElement | Element,
+    {
+      autoResize = true,
+      debounce: debounceValue = 250,
+      signal,
+    }: {
+      autoResize?: boolean
+      debounce?: number
+      signal?: AbortSignal
+    } = {}
   ) {
+    this.#wrapper = wrapper
+    this.#content = content
+
     if (autoResize) {
-      const debouncedResize = (this.debouncedResize = debounce(
+      const debouncedResize = (this.#debouncedResize = debounce(
         this.resize,
         debounceValue
       ))
-      const observer = (this.resizeObserver = new ResizeObserver(
+      const observer = (this.#resizeObserver = new ResizeObserver(
         debouncedResize
       ))
 
       if (wrapper instanceof Window) {
-        const ac = (this.abortController = new AbortController())
-        window.addEventListener('resize', debouncedResize, {
-          signal: ac.signal,
-        })
+        const s =
+          signal ?? (this.#abortController = new AbortController()).signal
+        window.addEventListener('resize', debouncedResize, { signal: s })
       } else {
         observer.observe(wrapper)
       }
@@ -41,9 +54,9 @@ export class Dimensions {
   }
 
   destroy() {
-    this.debouncedResize?.cancel()
-    this.abortController?.abort()
-    this.resizeObserver?.disconnect()
+    this.#debouncedResize?.cancel()
+    this.#abortController?.abort()
+    this.#resizeObserver?.disconnect()
   }
 
   resize = () => {
@@ -52,7 +65,7 @@ export class Dimensions {
   }
 
   onWrapperResize = () => {
-    const { wrapper } = this
+    const wrapper = this.#wrapper
     if (wrapper instanceof Window) {
       this.width = window.innerWidth
       this.height = window.innerHeight
@@ -60,18 +73,19 @@ export class Dimensions {
       this.width = wrapper.clientWidth
       this.height = wrapper.clientHeight
     }
+    this.#syncLimit()
   }
 
   onContentResize = () => {
-    const target = this.wrapper instanceof Window ? this.content : this.wrapper
+    const target =
+      this.#wrapper instanceof Window ? this.#content : this.#wrapper
     this.scrollHeight = target.scrollHeight
     this.scrollWidth = target.scrollWidth
+    this.#syncLimit()
   }
 
-  get limit() {
-    return {
-      x: this.scrollWidth - this.width,
-      y: this.scrollHeight - this.height,
-    }
+  #syncLimit() {
+    this.limit.x = this.scrollWidth - this.width
+    this.limit.y = this.scrollHeight - this.height
   }
 }

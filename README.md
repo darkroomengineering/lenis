@@ -111,14 +111,18 @@ lenis.on('scroll', (e) => {
 
 ### Modular core (`lenis/core`, under 1 KB gzip):
 
-Import only the smooth-wheel core and opt into the plugins you need:
+Import only the smooth-wheel core (`[data-lenis-prevent]` and `[data-lenis-prevent-wheel]` work out of the box) and opt into the plugins you need:
 
 ```js
 import { createLenis } from 'lenis/core'
 import { anchors, nestedScroll, prevent, scrollTo } from 'lenis/plugins'
 
 const lenis = createLenis({
-  plugins: [prevent(), nestedScroll(), anchors()],
+  plugins: [
+    nestedScroll(),
+    anchors(),
+    prevent((node) => node.classList.contains('no-smooth')),
+  ],
 })
 
 // Optional programmatic scroll

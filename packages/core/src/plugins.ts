@@ -98,23 +98,17 @@ export function scrollTo(
 }
 
 /**
- * Skip wheel smoothing inside `[data-lenis-prevent]`, `[data-lenis-prevent-wheel]`,
- * or elements matching an optional custom predicate.
+ * Skip wheel smoothing for elements matching a custom predicate.
+ * (`[data-lenis-prevent]` and `[data-lenis-prevent-wheel]` are already handled by `lenis/core`.)
  */
 export function prevent(
   predicate?: (node: HTMLElement) => boolean
 ): LenisPlugin {
   return (core) => {
+    if (!predicate) return
     core._.w.push((event, delta) => {
       for (const node of event.composedPath()) {
-        if (!(node instanceof HTMLElement)) continue
-        if (
-          node.hasAttribute('data-lenis-prevent') ||
-          node.hasAttribute('data-lenis-prevent-wheel') ||
-          predicate?.(node)
-        ) {
-          return false
-        }
+        if (node instanceof HTMLElement && predicate(node)) return false
         if (node === core._.el) break
       }
       return delta
