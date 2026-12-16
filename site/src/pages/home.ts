@@ -25,7 +25,7 @@ const FEATURE_CARDS: readonly FeatureCardItem[] = [
   { textHtml: 'Attach Lenis to any element' },
   { textHtml: 'Scroll horizontally and vertically' },
   { textHtml: 'Infinite scrolling' },
-  { textHtml: 'Lightweight <br /> (under 5kb)' },
+  { textHtml: 'Lightweight <br /> (under 6kb)' },
 ]
 
 export function renderHomePage(opts: {
@@ -163,7 +163,7 @@ export function renderHomePage(opts: {
 
 <section class="home-light" data-theme="light" data-threshold-light>
   <div class="dr-layout-block home-light__intro" data-snap-intro>
-    <p class="p-l">Lenis is a free, <a class="contrast semi-bold" href="https://github.com/darkroomengineering/lenis" target="_blank" rel="noopener noreferrer">open-source library</a> that turns native scroll into a silky, controllable experience in a single line of code. Go no-code with the <a class="contrast semi-bold" href="https://framer.link/cHWxQZf" target="_blank" rel="noopener noreferrer">Framer plugin</a>, and keep everything accessible and under 5kb. Made by <a class="contrast semi-bold" href="https://darkroom.engineering" target="_blank" rel="noopener noreferrer">darkroom.engineering</a>.</p>
+    <p class="p-l">Lenis is a free, <a class="contrast semi-bold" href="https://github.com/darkroomengineering/lenis" target="_blank" rel="noopener noreferrer">open-source library</a> that turns native scroll into a silky, controllable experience in a single line of code. Go no-code with the <a class="contrast semi-bold" href="https://framer.link/cHWxQZf" target="_blank" rel="noopener noreferrer">Framer plugin</a>, and keep everything accessible and under 6kb. Made by <a class="contrast semi-bold" href="https://darkroom.engineering" target="_blank" rel="noopener noreferrer">darkroom.engineering</a>.</p>
     <p class="p home-light__cta">Using Lenis in your project? <a class="contrast semi-bold" href="/sponsor">Sponsor it</a> or <a class="contrast semi-bold" href="https://darkroom.engineering/contact" target="_blank" rel="noopener noreferrer">work with darkroom</a>.</p>
   </div>
   <div class="features-track" data-threshold-features data-feature-cards>
@@ -243,7 +243,7 @@ The smooth scroll library by [darkroom.engineering](https://darkroom.engineering
 4. Attach Lenis to any element
 5. Scroll horizontally and vertically
 6. Infinite scrolling
-7. Lightweight (under 5kb)
+7. Lightweight (under 6kb)
 
 ## Links
 

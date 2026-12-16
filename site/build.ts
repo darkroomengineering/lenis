@@ -412,7 +412,7 @@ async function main(): Promise<void> {
 > Lightweight, open-source smooth scroll library by darkroom.engineering.
 
 ## Core Pages
-- [Home](${SITE_URL}/index.md): Overview, features, and live WebGL scroll choreography.
+- [Home](${SITE_URL}/index.md): Overview, features, and live WebGPU/WebGL scroll choreography.
 - [Showcase](${SITE_URL}/showcase.md): Curated gallery of ${entries.length} websites built with Lenis.
 - [Templates](${SITE_URL}/templates.md): Hand-curated templates powered by Lenis.
 - [Sponsor](${SITE_URL}/sponsor.md): Sponsorship tiers, reach metrics, and partnership inquiry.

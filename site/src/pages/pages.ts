@@ -155,11 +155,13 @@ export function renderSponsorPage(opts: {
 }): { html: string; markdown: string } {
   const stats = [
     {
-      value: opts.npmDownloads ? formatMetricCount(opts.npmDownloads) : '1.8M+',
+      value: opts.npmDownloads
+        ? formatMetricCount(opts.npmDownloads)
+        : '11.7M+',
       label: 'Monthly NPM Downloads',
     },
     {
-      value: opts.githubStars ? formatMetricCount(opts.githubStars) : '13.5K+',
+      value: opts.githubStars ? formatMetricCount(opts.githubStars) : '17.8K+',
       label: 'GitHub Stars',
     },
     { value: '60K+', label: 'Monthly Impressions on X' },

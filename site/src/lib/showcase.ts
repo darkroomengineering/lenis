@@ -284,10 +284,12 @@ export function pickHomeShowcase(entries: ShowcaseEntry[]): ShowcaseCardData[] {
 
 export function formatMetricCount(n: number): string {
   if (n >= 1_000_000) {
-    return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M+`
+    const val = Math.floor((n / 1_000_000) * 10) / 10
+    return `${val.toFixed(1).replace(/\.0$/, '')}M+`
   }
   if (n >= 1_000) {
-    return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K+`
+    const val = Math.floor((n / 1_000) * 10) / 10
+    return `${val.toFixed(1).replace(/\.0$/, '')}K+`
   }
   return `${n}+`
 }
