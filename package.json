@@ -44,8 +44,12 @@
     "version:minor": "npm version minor --force --no-git-tag-version",
     "version:major": "npm version major --force --no-git-tag-version",
     "postversion": "bun run build && bun run readme",
-    "publish:dev": "npm publish --tag dev",
-    "publish:main": "npm publish"
+    "prepublishOnly": "bun run build"
+  },
+  "packageManager": "bun@1.4.4",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "files": [
     "dist"
@@ -53,7 +57,7 @@
   "devDependencies": {
     "@vitest/browser-playwright": "5.1.0",
     "playwright": "1.65.0",
-    "typescript": "^5.7.3",
+    "typescript": "^5.9.3",
     "vite": "catalog:",
     "vite-plus": "catalog:"
   },
