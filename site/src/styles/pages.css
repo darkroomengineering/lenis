@@ -597,16 +597,31 @@
       ((var(--d) - var(--card) - var(--safe)) / (var(--count) - 1)) * var(--i)
     );
     left: 0;
+    translate: 0 0;
     transition:
-      opacity 1200ms var(--ease-out-expo),
-      transform 1200ms var(--ease-out-expo);
-    will-change: transform, opacity;
+      translate 1200ms var(--ease-out-expo),
+      background-color 1200ms var(--ease-out-expo),
+      backdrop-filter 1200ms var(--ease-out-expo),
+      -webkit-backdrop-filter 1200ms var(--ease-out-expo),
+      border-color 400ms var(--ease-out-expo),
+      transform 400ms var(--ease-out-expo);
+  }
+
+  .features-card-wrap > * {
+    transition: opacity 1200ms var(--ease-out-expo);
   }
 
   .features-card-wrap:not(.is-current) {
-    transform: translate(100%, 100%);
-    opacity: 0;
+    translate: 100% 100%;
+    background-color: rgba(239, 239, 239, 0);
+    border-color: transparent;
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
     pointer-events: none;
+  }
+
+  .features-card-wrap:not(.is-current) > * {
+    opacity: 0;
   }
 
   @media (width >= 800px) {

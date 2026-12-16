@@ -43,14 +43,11 @@ export function renderHomePage(opts: {
     .join('')
 
   const featureCardsHtml = FEATURE_CARDS.map((card, idx) => {
-    const inner = `<div class="feature-card${card.href ? ' feature-card--link' : ''}">
-      <p class="h2 contrast">${String(idx + 1).padStart(2, '0')}</p>
-      <p class="h4">${card.textHtml}</p>
-    </div>`
-    const content = card.href
-      ? `<a href="${card.href}" target="_blank" rel="noopener noreferrer">${inner}</a>`
-      : inner
-    return `<div class="features-card-wrap" style="--i:${idx}" data-feature-card="${idx}">${content}</div>`
+    const body = `<p class="h2 contrast">${String(idx + 1).padStart(2, '0')}</p>
+      <p class="h4">${card.textHtml}</p>`
+    return card.href
+      ? `<a class="features-card-wrap feature-card feature-card--link" href="${card.href}" target="_blank" rel="noopener noreferrer" style="--i:${idx}" data-feature-card="${idx}">${body}</a>`
+      : `<div class="features-card-wrap feature-card" style="--i:${idx}" data-feature-card="${idx}">${body}</div>`
   }).join('')
 
   const bodyHtml = `
