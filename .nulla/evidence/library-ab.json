@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-16T16:03:19.373Z",
+  "measuredAt": "2026-12-16T18:48:08.687Z",
   "artifacts": {
     "dist/lenis.mjs": {
       "main": {
@@ -109,57 +109,57 @@
   "hotPaths": {
     "animateLerp200k": {
       "main": {
-        "median": 2.76,
-        "min": 2.39,
-        "max": 4.44,
+        "median": 2.57,
+        "min": 2.44,
+        "max": 2.67,
         "runs": 5,
         "unit": "ms"
       },
       "nulla": {
-        "median": 2.75,
-        "min": 2.61,
-        "max": 4.77,
+        "median": 2.45,
+        "min": 2.37,
+        "max": 3.02,
         "runs": 5,
         "unit": "ms"
       },
-      "speedup": 1,
-      "ci95": [0.5, 1.61]
+      "speedup": 1.05,
+      "ci95": [0.81, 1.09]
     },
     "emitNoListeners500k": {
       "main": {
-        "median": 13,
-        "min": 11.97,
-        "max": 13.29,
+        "median": 10.8,
+        "min": 10.6,
+        "max": 12.75,
         "runs": 5,
         "unit": "ms"
       },
       "nulla": {
-        "median": 2.55,
-        "min": 2.29,
-        "max": 6.41,
+        "median": 2.41,
+        "min": 2.25,
+        "max": 2.53,
         "runs": 5,
         "unit": "ms"
       },
-      "speedup": 5.1,
-      "ci95": [1.91, 5.8]
+      "speedup": 4.48,
+      "ci95": [4.28, 5.66]
     },
     "emitOneListener500k": {
       "main": {
-        "median": 5.93,
-        "min": 3.54,
-        "max": 14.21,
+        "median": 4.8,
+        "min": 3.83,
+        "max": 12.79,
         "runs": 5,
         "unit": "ms"
       },
       "nulla": {
-        "median": 4.3,
-        "min": 4.14,
-        "max": 9.15,
+        "median": 3.87,
+        "min": 3.74,
+        "max": 8.17,
         "runs": 5,
         "unit": "ms"
       },
-      "speedup": 1.38,
-      "ci95": [0.82, 1.55]
+      "speedup": 1.24,
+      "ci95": [0.91, 1.57]
     }
   }
 }
