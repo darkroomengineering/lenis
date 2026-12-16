@@ -363,11 +363,11 @@ export function renderDocument(opts: DocumentOptions): string {
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
+  <link rel="stylesheet" href="${escapeHtml(opts.cssHref)}" />
+  ${opts.jsHref ? `<script type="module" src="${escapeHtml(opts.jsHref)}"></script>` : ''}
   <link rel="preload" href="/fonts/anton-400.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/panchang-700.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/fonts/roboto-var.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="${escapeHtml(opts.cssHref)}" />
-  ${opts.jsHref ? `<script type="module" src="${escapeHtml(opts.jsHref)}"></script>` : ''}
   ${jsonLdHtml}
   ${opts.headExtra ?? ''}
   <style>.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}</style>

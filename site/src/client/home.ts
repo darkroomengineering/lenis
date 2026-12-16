@@ -60,7 +60,7 @@ function bootHome(): void {
 
     window.setTimeout(() => {
       introEl.classList.add('is-loaded')
-    }, 150)
+    }, 50)
 
     // Safety fallback in case transitions are interrupted
     window.setTimeout(() => {
@@ -68,7 +68,7 @@ function bootHome(): void {
         revealHero()
         introEl.remove()
       }
-    }, 2800)
+    }, 1800)
   } else {
     introEl?.remove()
     revealHero()

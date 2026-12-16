@@ -23,6 +23,7 @@ interface BunNamespace {
     splitting?: boolean
     sourcemap?: 'none' | 'inline' | 'external'
     external?: string[]
+    define?: Record<string, string>
   }): Promise<BunBuildResult>
   file(path: string): Blob
   serve(options: {
@@ -33,6 +34,8 @@ interface BunNamespace {
 
 declare const Bun: BunNamespace
 declare const process: { env: Record<string, string | undefined> }
+declare const __WEBGL_HOME_FALLBACK__: string
+declare const __WEBGL_PARTICLES_FALLBACK__: string
 
 interface ImportMeta {
   dir: string

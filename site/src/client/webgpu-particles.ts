@@ -136,11 +136,19 @@ export function mountParticlesGPU(canvas: HTMLCanvasElement): GpuController {
 
   const fallbackToWebGL = () => {
     if (destroyed) return
-    void import('./webgl-particles').then(({ mountParticlesWebGL }) => {
-      if (destroyed) return
-      fallback = mountParticlesWebGL(canvas)
-      fallback.setScroll(scroll)
-    })
+    const fallbackUrl =
+      typeof __WEBGL_PARTICLES_FALLBACK__ === 'string'
+        ? __WEBGL_PARTICLES_FALLBACK__
+        : './webgl-particles'
+    void import(/* @vite-ignore */ fallbackUrl).then(
+      (mod: {
+        mountParticlesWebGL: (c: HTMLCanvasElement) => GpuController
+      }) => {
+        if (destroyed) return
+        fallback = mod.mountParticlesWebGL(canvas)
+        fallback.setScroll(scroll)
+      }
+    )
   }
 
   void (async () => {

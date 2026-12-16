@@ -403,12 +403,20 @@ export function mountHomeGPU(
 
   const fallbackToWebGL = () => {
     if (destroyed) return
-    void import('./webgl').then(({ mountWebGL }) => {
-      if (destroyed) return
-      fallback = mountWebGL(canvas, options)
-      fallback.setScroll(scroll)
-      if (latestThresholds) fallback.setThresholds(latestThresholds)
-    })
+    const fallbackUrl =
+      typeof __WEBGL_HOME_FALLBACK__ === 'string'
+        ? __WEBGL_HOME_FALLBACK__
+        : './webgl'
+    void import(/* @vite-ignore */ fallbackUrl).then(
+      (mod: {
+        mountWebGL: (c: HTMLCanvasElement, o?: GpuOptions) => GpuController
+      }) => {
+        if (destroyed) return
+        fallback = mod.mountWebGL(canvas, options)
+        fallback.setScroll(scroll)
+        if (latestThresholds) fallback.setThresholds(latestThresholds)
+      }
+    )
   }
 
   void (async () => {

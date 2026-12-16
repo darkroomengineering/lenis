@@ -135,7 +135,44 @@ async function buildCss(): Promise<string> {
   }
 }
 
+async function buildSingleJs(
+  name: string,
+  file: string,
+  define?: Record<string, string>
+): Promise<string> {
+  const entryPath = join(SITE_DIR, 'src/client', file)
+  const result = await Bun.build({
+    entrypoints: [entryPath],
+    minify: true,
+    target: 'browser',
+    format: 'esm',
+    splitting: false,
+    sourcemap: 'none',
+    ...(define ? { define } : {}),
+  })
+  if (!result.success || !result.outputs[0]) {
+    throw new Error(
+      `JS build failed for ${name}: ${result.logs.map((l) => l.message).join('\n')}`
+    )
+  }
+  const jsText = await result.outputs[0].text()
+  const hash = shortHash(jsText)
+  const fileName = `${name}.${hash}.js`
+  writeFileSync(join(ASSETS_DIR, fileName), jsText, 'utf8')
+  return `/assets/${fileName}`
+}
+
 async function buildJsBundles(): Promise<Record<string, string>> {
+  const [homeFallback, particlesFallback] = await Promise.all([
+    buildSingleJs('webgl-fallback', 'webgl.ts'),
+    buildSingleJs('webgl-particles-fallback', 'webgl-particles.ts'),
+  ])
+
+  const define = {
+    __WEBGL_HOME_FALLBACK__: JSON.stringify(homeFallback),
+    __WEBGL_PARTICLES_FALLBACK__: JSON.stringify(particlesFallback),
+  }
+
   const entries = [
     ['shell', 'shell-entry.ts'],
     ['home', 'home.ts'],
@@ -144,39 +181,15 @@ async function buildJsBundles(): Promise<Record<string, string>> {
     ['examples', 'examples.ts'],
   ] as const
 
-  const entryPaths = entries.map(([, file]) =>
-    join(SITE_DIR, 'src/client', file)
-  )
-  const result = await Bun.build({
-    entrypoints: entryPaths,
-    outdir: ASSETS_DIR,
-    publicPath: '/assets/',
-    naming: {
-      entry: '[name].[hash].[ext]',
-      chunk: 'chunk-[hash].[ext]',
-    },
-    minify: true,
-    target: 'browser',
-    format: 'esm',
-    splitting: true,
-    sourcemap: 'none',
-  })
-  if (!result.success) {
-    throw new Error(
-      `JS build failed: ${result.logs.map((l) => l.message).join('\n')}`
-    )
-  }
-
   const outMap: Record<string, string> = {}
-  const entryOutputs = result.outputs.filter((o) => o.kind === 'entry-point')
-  for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i]
-    const out = entryOutputs[i]
-    if (!entry || !out) {
-      throw new Error(`Missing JS build output for ${entry?.[0] ?? i}`)
-    }
-    const baseName = out.path.split('/').pop() ?? ''
-    outMap[entry[0]] = `/assets/${baseName}`
+  const built = await Promise.all(
+    entries.map(
+      async ([name, file]) =>
+        [name, await buildSingleJs(name, file, define)] as const
+    )
+  )
+  for (const [name, href] of built) {
+    outMap[name] = href
   }
   return outMap
 }
