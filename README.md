@@ -36,7 +36,7 @@ Read our [Manifesto](https://github.com/darkroomengineering/lenis/blob/main/MANI
 
 ## Features
 
-- **Lightweight & dependency-free** — the whole library is a few KB with zero runtime dependencies
+- **Lightweight & dependency-free** — under 1 KB gzip with `lenis/core` (composable opt-in plugins), or ~6 KB for the full batteries-included `Lenis` class, with zero runtime dependencies
 - **Runs on native scroll** — wraps the browser's own scroll, so position: sticky, anchor links, and accessibility keep working
 - **Any axis** — smooth vertical, horizontal, and nested scrolling from a single instance
 - **Built for sync** — drives WebGL scroll scenes, GSAP ScrollTrigger, and parallax off one loop
@@ -58,6 +58,7 @@ Your support helps us smooth out the internet one library at a time—and lets u
 ## Packages
 
 - [lenis](https://github.com/darkroomengineering/lenis/blob/main/README.md)
+- `lenis/core` & `lenis/plugins` (modular tree-shakeable core, under 1 KB gzip)
 - [lenis/react](https://github.com/darkroomengineering/lenis/blob/main/packages/react/README.md)
 - [lenis/vue](https://github.com/darkroomengineering/lenis/tree/main/packages/vue/README.md)
 - [lenis/framer](https://lenis.framer.website/)
@@ -107,6 +108,24 @@ lenis.on('scroll', (e) => {
   console.log(e);
 });
 ```
+
+### Modular core (`lenis/core`, under 1 KB gzip):
+
+Import only the smooth-wheel core and opt into the plugins you need:
+
+```js
+import { createLenis } from 'lenis/core'
+import { anchors, nestedScroll, prevent, scrollTo } from 'lenis/plugins'
+
+const lenis = createLenis({
+  plugins: [prevent(), nestedScroll(), anchors()],
+})
+
+// Optional programmatic scroll
+scrollTo(lenis, '#section', { duration: 1.2 })
+```
+
+Available plugins in `lenis/plugins`: `prevent`, `nestedScroll`, `scrollTo`, `anchors`, `infinite`, `horizontal`, `container`.
 
 ### Custom raf loop:
 

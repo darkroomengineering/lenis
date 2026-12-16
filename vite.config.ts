@@ -79,10 +79,14 @@ export default defineConfig({
       deps: { neverBundle: ['lenis'] },
     },
 
-    // Sync ESM
+    // Core + Plugins + Sync ESM
     {
       ...shared,
-      entry: { 'lenis-sync': 'packages/core/sync.ts' },
+      entry: {
+        'lenis-core': 'packages/core/core.ts',
+        'lenis-plugins': 'packages/core/plugins.ts',
+        'lenis-sync': 'packages/core/sync.ts',
+      },
       dts: true,
       clean: false,
     },
@@ -124,6 +128,10 @@ export default defineConfig({
     // Browser IIFE builds
     { entry: { lenis: 'packages/core/browser.ts' }, ...iife('Lenis') },
     { entry: { lenis: 'packages/core/browser.ts' }, ...iife('Lenis', true) },
+    {
+      entry: { 'lenis-core': 'packages/core/core-browser.ts' },
+      ...iife('LenisCore', true),
+    },
     { entry: { 'lenis-snap': 'packages/snap/browser.ts' }, ...iife('Snap') },
     {
       entry: { 'lenis-snap': 'packages/snap/browser.ts' },
