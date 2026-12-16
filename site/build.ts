@@ -137,16 +137,16 @@ async function buildCss(): Promise<string> {
 
 async function buildJsBundles(): Promise<Record<string, string>> {
   const entries = [
-    'shell',
-    'home',
-    'showcase',
-    'forms-templates',
-    'examples',
+    ['shell', 'shell-entry.ts'],
+    ['home', 'home.ts'],
+    ['showcase', 'showcase.ts'],
+    ['forms-templates', 'forms-templates.ts'],
+    ['examples', 'examples.ts'],
   ] as const
 
   const outMap: Record<string, string> = {}
-  for (const name of entries) {
-    const entryPath = join(SITE_DIR, 'src/client', `${name}.ts`)
+  for (const [name, file] of entries) {
+    const entryPath = join(SITE_DIR, 'src/client', file)
     const result = await Bun.build({
       entrypoints: [entryPath],
       minify: true,

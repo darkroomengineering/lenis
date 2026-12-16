@@ -383,11 +383,3 @@ export function initShell(opts?: ShellOptions): ShellContext {
     },
   }
 }
-
-// Auto-boot on shared pages that only import shell.ts (privacy, subscribe, showcase entry)
-if (document.currentScript === null && document.getElementById('site-layout')) {
-  const mode = document.body.dataset.pageScript
-  if (!mode) {
-    initShell()
-  }
-}
