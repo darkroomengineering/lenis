@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-16T14:24:48.142Z",
+  "measuredAt": "2026-12-16T16:03:19.373Z",
   "artifacts": {
     "dist/lenis.mjs": {
       "main": {
@@ -8,9 +8,9 @@
         "brotliBytes": 8652
       },
       "nulla": {
-        "rawBytes": 41022,
-        "gzipBytes": 10653,
-        "brotliBytes": 9259
+        "rawBytes": 32571,
+        "gzipBytes": 8740,
+        "brotliBytes": 7670
       }
     },
     "dist/lenis.min.js": {
@@ -20,9 +20,9 @@
         "brotliBytes": 5637
       },
       "nulla": {
-        "rawBytes": 22594,
-        "gzipBytes": 6480,
-        "brotliBytes": 5839
+        "rawBytes": 18722,
+        "gzipBytes": 6098,
+        "brotliBytes": 5471
       }
     },
     "dist/lenis-snap.mjs": {
@@ -100,66 +100,66 @@
     "dist/lenis-sync.mjs": {
       "main": null,
       "nulla": {
-        "rawBytes": 2329,
-        "gzipBytes": 867,
-        "brotliBytes": 738
+        "rawBytes": 1564,
+        "gzipBytes": 654,
+        "brotliBytes": 549
       }
     }
   },
   "hotPaths": {
     "animateLerp200k": {
       "main": {
-        "median": 7.61,
-        "min": 4.8,
-        "max": 8.23,
+        "median": 2.76,
+        "min": 2.39,
+        "max": 4.44,
         "runs": 5,
         "unit": "ms"
       },
       "nulla": {
-        "median": 7.03,
-        "min": 4.3,
-        "max": 7.21,
+        "median": 2.75,
+        "min": 2.61,
+        "max": 4.77,
         "runs": 5,
         "unit": "ms"
       },
-      "speedup": 1.08,
-      "ci95": [0.7, 1.14]
+      "speedup": 1,
+      "ci95": [0.5, 1.61]
     },
     "emitNoListeners500k": {
       "main": {
-        "median": 27.76,
-        "min": 16.39,
-        "max": 38.32,
+        "median": 13,
+        "min": 11.97,
+        "max": 13.29,
         "runs": 5,
         "unit": "ms"
       },
       "nulla": {
-        "median": 8.12,
-        "min": 2.81,
-        "max": 19.72,
+        "median": 2.55,
+        "min": 2.29,
+        "max": 6.41,
         "runs": 5,
         "unit": "ms"
       },
-      "speedup": 3.42,
-      "ci95": [1.41, 9.24]
+      "speedup": 5.1,
+      "ci95": [1.91, 5.8]
     },
     "emitOneListener500k": {
       "main": {
-        "median": 12.79,
-        "min": 5.91,
-        "max": 61.85,
+        "median": 5.93,
+        "min": 3.54,
+        "max": 14.21,
         "runs": 5,
         "unit": "ms"
       },
       "nulla": {
-        "median": 20.09,
+        "median": 4.3,
         "min": 4.14,
-        "max": 63.7,
+        "max": 9.15,
         "runs": 5,
         "unit": "ms"
       },
-      "speedup": 0.64,
-      "ci95": [0.16, 3.09]
+      "speedup": 1.38,
+      "ci95": [0.82, 1.55]
     }
   }
 }

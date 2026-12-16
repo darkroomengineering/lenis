@@ -16,11 +16,11 @@
   },
   "profiles": {
     "desktop-chromium": {
-      "measuredAt": "2026-12-16T14:27:55.969Z",
+      "measuredAt": "2026-12-16T16:05:30.826Z",
       "warmedUp": true,
       "rawLog": {
         "path": ".nulla/evidence/bench-raw-web.jsonl",
-        "sha256": "f25efc256e50480c2814b99a2457c5a5c3cded8627ec30c58b15591f38f475c5"
+        "sha256": "9c81bfd862fe361b1ee0f674335e565e0caed2b37175e87c09138fdde914fa9b"
       },
       "device": {
         "floor": "Desktop Chromium (unthrottled local macOS host)",
@@ -34,16 +34,16 @@
             "original": {
               "content": {
                 "mainContentVisible": {
-                  "median": 448,
-                  "min": 280,
-                  "max": 592,
+                  "median": 372,
+                  "min": 368,
+                  "max": 416,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 109,
-                  "min": 48.9,
-                  "max": 205.2,
+                  "median": 9.9,
+                  "min": 3.59,
+                  "max": 48,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -52,15 +52,15 @@
                   "unit": "score"
                 },
                 "compressedJavaScript": {
-                  "value": 726765,
+                  "value": 726610,
                   "unit": "bytes"
                 },
                 "compressedTransfer": {
-                  "value": 4428038,
+                  "value": 8042734,
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 526.98,
+                  "value": 257.3,
                   "unit": "ms"
                 },
                 "requests": {
@@ -72,16 +72,16 @@
             "live": {
               "content": {
                 "mainContentVisible": {
-                  "median": 452,
-                  "min": 328,
-                  "max": 1028,
+                  "median": 320,
+                  "min": 304,
+                  "max": 1332,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 97.4,
-                  "min": 17,
-                  "max": 169.4,
+                  "median": 4.25,
+                  "min": 3.5,
+                  "max": 112,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -90,19 +90,19 @@
                   "unit": "score"
                 },
                 "compressedJavaScript": {
-                  "value": 20445,
+                  "value": 21089,
                   "unit": "bytes"
                 },
                 "compressedTransfer": {
-                  "value": 1622464,
+                  "value": 268466,
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 73.13,
+                  "value": 51.22,
                   "unit": "ms"
                 },
                 "requests": {
-                  "value": 13,
+                  "value": 9,
                   "unit": "count"
                 }
               }
@@ -112,16 +112,16 @@
             "original": {
               "content": {
                 "mainContentVisible": {
-                  "median": 204,
-                  "min": 140,
-                  "max": 248,
+                  "median": 236,
+                  "min": 104,
+                  "max": 452,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 98.7,
-                  "min": 21.2,
-                  "max": 115.2,
+                  "median": 56,
+                  "min": 2.79,
+                  "max": 120,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -130,19 +130,19 @@
                   "unit": "score"
                 },
                 "compressedJavaScript": {
-                  "value": 0,
+                  "value": 368,
                   "unit": "bytes"
                 },
                 "compressedTransfer": {
-                  "value": 3148696,
+                  "value": 6735775,
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 925.1,
+                  "value": 411.39,
                   "unit": "ms"
                 },
                 "requests": {
-                  "value": 64,
+                  "value": 63,
                   "unit": "count"
                 }
               }
@@ -150,16 +150,16 @@
             "live": {
               "content": {
                 "mainContentVisible": {
-                  "median": 208,
-                  "min": 148,
-                  "max": 304,
+                  "median": 276,
+                  "min": 124,
+                  "max": 280,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 68.4,
-                  "min": 33.7,
-                  "max": 153.8,
+                  "median": 48,
+                  "min": 29.68,
+                  "max": 80,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -172,15 +172,15 @@
                   "unit": "bytes"
                 },
                 "compressedTransfer": {
-                  "value": 180,
+                  "value": 186,
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 51.83,
+                  "value": 40.62,
                   "unit": "ms"
                 },
                 "requests": {
-                  "value": 13,
+                  "value": 9,
                   "unit": "count"
                 }
               }
@@ -192,16 +192,16 @@
             "original": {
               "content": {
                 "mainContentVisible": {
-                  "median": 600,
-                  "min": 500,
-                  "max": 856,
+                  "median": 716,
+                  "min": 456,
+                  "max": 1208,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 149.2,
-                  "min": 62,
-                  "max": 304.9,
+                  "median": 5.44,
+                  "min": 1.43,
+                  "max": 112,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -210,15 +210,15 @@
                   "unit": "score"
                 },
                 "compressedJavaScript": {
-                  "value": 724528,
+                  "value": 724847,
                   "unit": "bytes"
                 },
                 "compressedTransfer": {
-                  "value": 4221347,
+                  "value": 4220902,
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 817.36,
+                  "value": 206.88,
                   "unit": "ms"
                 },
                 "requests": {
@@ -230,16 +230,16 @@
             "live": {
               "content": {
                 "mainContentVisible": {
-                  "median": 580,
-                  "min": 532,
-                  "max": 604,
+                  "median": 368,
+                  "min": 272,
+                  "max": 556,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 66.9,
-                  "min": 44.9,
-                  "max": 140.5,
+                  "median": 2.73,
+                  "min": 1,
+                  "max": 96,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -248,15 +248,15 @@
                   "unit": "score"
                 },
                 "compressedJavaScript": {
-                  "value": 21041,
+                  "value": 15736,
                   "unit": "bytes"
                 },
                 "compressedTransfer": {
-                  "value": 22740226,
+                  "value": 3328701,
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 83.14,
+                  "value": 38.64,
                   "unit": "ms"
                 },
                 "requests": {
@@ -270,16 +270,16 @@
             "original": {
               "content": {
                 "mainContentVisible": {
-                  "median": 672,
-                  "min": 432,
-                  "max": 1104,
+                  "median": 420,
+                  "min": 228,
+                  "max": 924,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 133.1,
-                  "min": 30.1,
-                  "max": 411.4,
+                  "median": 5,
+                  "min": 1.75,
+                  "max": 176,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -292,11 +292,11 @@
                   "unit": "bytes"
                 },
                 "compressedTransfer": {
-                  "value": 67739,
+                  "value": 67738,
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 779.29,
+                  "value": 283.97,
                   "unit": "ms"
                 },
                 "requests": {
@@ -308,16 +308,16 @@
             "live": {
               "content": {
                 "mainContentVisible": {
-                  "median": 260,
-                  "min": 152,
-                  "max": 388,
+                  "median": 168,
+                  "min": 112,
+                  "max": 440,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 48.2,
-                  "min": 36.3,
-                  "max": 154.1,
+                  "median": 72,
+                  "min": 1.1,
+                  "max": 120,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -330,11 +330,11 @@
                   "unit": "bytes"
                 },
                 "compressedTransfer": {
-                  "value": 179,
+                  "value": 241,
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 48.84,
+                  "value": 23.96,
                   "unit": "ms"
                 },
                 "requests": {
@@ -350,16 +350,16 @@
             "original": {
               "content": {
                 "mainContentVisible": {
-                  "median": 588,
-                  "min": 472,
-                  "max": 744,
+                  "median": 436,
+                  "min": 292,
+                  "max": 484,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 44.4,
-                  "min": 20.7,
-                  "max": 120.4,
+                  "median": 5.06,
+                  "min": 1.4,
+                  "max": 152,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -368,15 +368,15 @@
                   "unit": "score"
                 },
                 "compressedJavaScript": {
-                  "value": 725025,
+                  "value": 724851,
                   "unit": "bytes"
                 },
                 "compressedTransfer": {
-                  "value": 3901588,
+                  "value": 7059236,
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 932.75,
+                  "value": 125.54,
                   "unit": "ms"
                 },
                 "requests": {
@@ -388,16 +388,16 @@
             "live": {
               "content": {
                 "mainContentVisible": {
-                  "median": 512,
-                  "min": 316,
-                  "max": 664,
+                  "median": 312,
+                  "min": 240,
+                  "max": 416,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 63.5,
-                  "min": 18.6,
-                  "max": 121.8,
+                  "median": 1.35,
+                  "min": 1.09,
+                  "max": 2.72,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -406,15 +406,15 @@
                   "unit": "score"
                 },
                 "compressedJavaScript": {
-                  "value": 20662,
+                  "value": 15257,
                   "unit": "bytes"
                 },
                 "compressedTransfer": {
-                  "value": 15791498,
+                  "value": 258708,
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 46.2,
+                  "value": 19.44,
                   "unit": "ms"
                 },
                 "requests": {
@@ -428,16 +428,16 @@
             "original": {
               "content": {
                 "mainContentVisible": {
-                  "median": 356,
-                  "min": 220,
-                  "max": 496,
+                  "median": 116,
+                  "min": 112,
+                  "max": 396,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 40.4,
-                  "min": 34.4,
-                  "max": 120.7,
+                  "median": 5.13,
+                  "min": 1.81,
+                  "max": 96,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -450,11 +450,11 @@
                   "unit": "bytes"
                 },
                 "compressedTransfer": {
-                  "value": 67680,
+                  "value": 67729,
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 865.25,
+                  "value": 221.16,
                   "unit": "ms"
                 },
                 "requests": {
@@ -466,16 +466,16 @@
             "live": {
               "content": {
                 "mainContentVisible": {
-                  "median": 212,
-                  "min": 188,
-                  "max": 416,
+                  "median": 160,
+                  "min": 96,
+                  "max": 252,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 40.9,
-                  "min": 9.4,
-                  "max": 254,
+                  "median": 12.09,
+                  "min": 1.86,
+                  "max": 51.63,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -488,11 +488,11 @@
                   "unit": "bytes"
                 },
                 "compressedTransfer": {
-                  "value": 180,
+                  "value": 382182,
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 74.22,
+                  "value": 20.77,
                   "unit": "ms"
                 },
                 "requests": {
@@ -508,16 +508,16 @@
             "original": {
               "content": {
                 "mainContentVisible": {
-                  "median": 516,
-                  "min": 440,
-                  "max": 780,
+                  "median": 352,
+                  "min": 292,
+                  "max": 420,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 45.8,
-                  "min": 13.1,
-                  "max": 75.4,
+                  "median": 7.37,
+                  "min": 1.28,
+                  "max": 80,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -526,15 +526,15 @@
                   "unit": "score"
                 },
                 "compressedJavaScript": {
-                  "value": 724526,
+                  "value": 724506,
                   "unit": "bytes"
                 },
                 "compressedTransfer": {
-                  "value": 947688,
+                  "value": 947679,
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 269.66,
+                  "value": 106.17,
                   "unit": "ms"
                 },
                 "requests": {
@@ -546,16 +546,16 @@
             "live": {
               "content": {
                 "mainContentVisible": {
-                  "median": 448,
-                  "min": 276,
-                  "max": 628,
+                  "median": 300,
+                  "min": 240,
+                  "max": 356,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 68,
-                  "min": 36.3,
-                  "max": 132.7,
+                  "median": 4.88,
+                  "min": 1.76,
+                  "max": 31.36,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -564,15 +564,15 @@
                   "unit": "score"
                 },
                 "compressedJavaScript": {
-                  "value": 20688,
+                  "value": 15257,
                   "unit": "bytes"
                 },
                 "compressedTransfer": {
-                  "value": 108802,
+                  "value": 103415,
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 51.28,
+                  "value": 17.6,
                   "unit": "ms"
                 },
                 "requests": {
@@ -586,16 +586,16 @@
             "original": {
               "content": {
                 "mainContentVisible": {
-                  "median": 200,
-                  "min": 180,
-                  "max": 392,
+                  "median": 100,
+                  "min": 92,
+                  "max": 180,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 57.6,
-                  "min": 42.9,
-                  "max": 226,
+                  "median": 72,
+                  "min": 1.5,
+                  "max": 88,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -608,11 +608,11 @@
                   "unit": "bytes"
                 },
                 "compressedTransfer": {
-                  "value": 67750,
+                  "value": 67752,
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 708.3,
+                  "value": 100.28,
                   "unit": "ms"
                 },
                 "requests": {
@@ -624,16 +624,16 @@
             "live": {
               "content": {
                 "mainContentVisible": {
-                  "median": 220,
-                  "min": 140,
-                  "max": 332,
+                  "median": 84,
+                  "min": 80,
+                  "max": 176,
                   "runs": 5,
                   "unit": "ms"
                 },
                 "firstInteractionResponse": {
-                  "median": 90.4,
-                  "min": 59.8,
-                  "max": 178.2,
+                  "median": 5.64,
+                  "min": 2.5,
+                  "max": 40,
                   "runs": 5,
                   "unit": "ms"
                 },
@@ -650,7 +650,7 @@
                   "unit": "bytes"
                 },
                 "javaScriptExecution": {
-                  "value": 40.82,
+                  "value": 18.14,
                   "unit": "ms"
                 },
                 "requests": {

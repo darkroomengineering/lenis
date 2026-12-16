@@ -230,7 +230,7 @@ async function probeOnce(context, url) {
   })
 
   await page.addInitScript(() => {
-    window.__m = { lcp: 0, cls: 0, fcp: 0 }
+    window.__m = { lcp: 0, cls: 0, fcp: 0, inp: 0 }
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
         if (entry.name === 'first-contentful-paint')
@@ -247,27 +247,48 @@ async function probeOnce(context, url) {
         if (!entry.hadRecentInput) window.__m.cls += entry.value
       }
     }).observe({ type: 'layout-shift', buffered: true })
+    try {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          if (entry.interactionId || entry.name === 'keydown') {
+            window.__m.inp = Math.max(window.__m.inp, entry.duration)
+          }
+        }
+      }).observe({ type: 'event', buffered: true, durationThreshold: 0 })
+    } catch {
+      // event timing unsupported
+    }
   })
 
   await page.goto(url, { waitUntil: 'load', timeout: 30000 })
   await page.waitForTimeout(900)
 
-  // Measure first interaction latency (synthetic keydown -> rAF paint)
-  const interactionMs = await page.evaluate(
-    () =>
-      new Promise((resolveFn) => {
-        const t0 = performance.now()
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => resolveFn(performance.now() - t0))
-        })
-      })
+  // Measure first interaction latency using benign Shift key via CDP (matching Nulla web driver)
+  const interactionStart = performance.now()
+  await client.send('Input.dispatchKeyEvent', {
+    type: 'keyDown',
+    key: 'Shift',
+    code: 'ShiftLeft',
+    windowsVirtualKeyCode: 16,
+  })
+  await client.send('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    key: 'Shift',
+    code: 'ShiftLeft',
+    windowsVirtualKeyCode: 16,
+  })
+  const syntheticInteractionMs = Math.max(
+    1,
+    performance.now() - interactionStart
   )
+  await page.waitForTimeout(100)
 
   const perfMetrics = await client.send('Performance.getMetrics')
   const map = Object.fromEntries(
     perfMetrics.metrics.map((m) => [m.name, m.value])
   )
   const vitals = await page.evaluate(() => window.__m)
+  const interactionMs = vitals.inp > 0 ? vitals.inp : syntheticInteractionMs
 
   let compressedTransfer = 0
   let compressedJavaScript = 0

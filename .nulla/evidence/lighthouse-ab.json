@@ -1,0 +1,236 @@
+{
+  "measuredAt": "2026-12-16T16:02:21.851Z",
+  "original": "https://lenis.dev",
+  "candidate": "https://lenis-nulla.vercel.app",
+  "notes": "Measured sequentially with Lighthouse CLI using Playwright Chrome for Testing. Preview deployment sets X-Robots-Tag: noindex, nofollow intentionally (reflected in crawlable=0 on preview SEO score).",
+  "results": {
+    "desktop": {
+      "/": {
+        "before": {
+          "performance": 96,
+          "accessibility": 87,
+          "bestPractices": 96,
+          "seo": 100,
+          "fcpMs": 319,
+          "lcpMs": 319,
+          "tbtMs": null,
+          "cls": 0.0044,
+          "siMs": 1996,
+          "totalBytes": 7893247,
+          "crawlable": 1
+        },
+        "after": {
+          "performance": 100,
+          "accessibility": 95,
+          "bestPractices": 100,
+          "seo": 69,
+          "fcpMs": 296,
+          "lcpMs": 296,
+          "tbtMs": null,
+          "cls": 0.0041,
+          "siMs": 812,
+          "totalBytes": 131777,
+          "crawlable": 0
+        }
+      },
+      "/showcase": {
+        "before": {
+          "performance": 100,
+          "accessibility": 96,
+          "bestPractices": 96,
+          "seo": 100,
+          "fcpMs": 362,
+          "lcpMs": 668,
+          "tbtMs": 25,
+          "cls": 0.0027,
+          "siMs": 786,
+          "totalBytes": 7960817,
+          "crawlable": 1
+        },
+        "after": {
+          "performance": 100,
+          "accessibility": 95,
+          "bestPractices": 100,
+          "seo": 69,
+          "fcpMs": 328,
+          "lcpMs": 328,
+          "tbtMs": null,
+          "cls": 0,
+          "siMs": 589,
+          "totalBytes": 7266773,
+          "crawlable": 0
+        }
+      },
+      "/templates": {
+        "before": {
+          "performance": 78,
+          "accessibility": 96,
+          "bestPractices": 96,
+          "seo": 100,
+          "fcpMs": 355,
+          "lcpMs": 355,
+          "tbtMs": 479,
+          "cls": 0.0226,
+          "siMs": 1464,
+          "totalBytes": 25679410,
+          "crawlable": 1
+        },
+        "after": {
+          "performance": 100,
+          "accessibility": 95,
+          "bestPractices": 100,
+          "seo": 69,
+          "fcpMs": 281,
+          "lcpMs": 281,
+          "tbtMs": null,
+          "cls": 0,
+          "siMs": 492,
+          "totalBytes": 10619473,
+          "crawlable": 0
+        }
+      },
+      "/sponsor": {
+        "before": {
+          "performance": 100,
+          "accessibility": 96,
+          "bestPractices": 96,
+          "seo": 100,
+          "fcpMs": 309,
+          "lcpMs": 309,
+          "tbtMs": 9,
+          "cls": 0.0013,
+          "siMs": 570,
+          "totalBytes": 959322,
+          "crawlable": 1
+        },
+        "after": {
+          "performance": 100,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 66,
+          "fcpMs": 253,
+          "lcpMs": 253,
+          "tbtMs": null,
+          "cls": 0,
+          "siMs": 317,
+          "totalBytes": 114731,
+          "crawlable": 0
+        }
+      }
+    },
+    "mobile": {
+      "/": {
+        "before": {
+          "performance": 72,
+          "accessibility": 92,
+          "bestPractices": 96,
+          "seo": 100,
+          "fcpMs": 1084,
+          "lcpMs": 1084,
+          "tbtMs": 2119,
+          "cls": 0.0036,
+          "siMs": 2209,
+          "totalBytes": 7974453,
+          "crawlable": 1
+        },
+        "after": {
+          "performance": 100,
+          "accessibility": 95,
+          "bestPractices": 100,
+          "seo": 69,
+          "fcpMs": 1112,
+          "lcpMs": 1112,
+          "tbtMs": null,
+          "cls": 0,
+          "siMs": 1112,
+          "totalBytes": 164394,
+          "crawlable": 0
+        }
+      },
+      "/showcase": {
+        "before": {
+          "performance": 72,
+          "accessibility": 96,
+          "bestPractices": 96,
+          "seo": 100,
+          "fcpMs": 2259,
+          "lcpMs": 4933,
+          "tbtMs": 321,
+          "cls": 0,
+          "siMs": 2259,
+          "totalBytes": 7879346,
+          "crawlable": 1
+        },
+        "after": {
+          "performance": 100,
+          "accessibility": 95,
+          "bestPractices": 100,
+          "seo": 69,
+          "fcpMs": 1177,
+          "lcpMs": 1177,
+          "tbtMs": 17,
+          "cls": 0,
+          "siMs": 1202,
+          "totalBytes": 273429,
+          "crawlable": 0
+        }
+      },
+      "/templates": {
+        "before": {
+          "performance": 94,
+          "accessibility": 96,
+          "bestPractices": 96,
+          "seo": 100,
+          "fcpMs": 959,
+          "lcpMs": 959,
+          "tbtMs": 297,
+          "cls": 0.0062,
+          "siMs": 1722,
+          "totalBytes": 10912348,
+          "crawlable": 1
+        },
+        "after": {
+          "performance": 100,
+          "accessibility": 95,
+          "bestPractices": 100,
+          "seo": 69,
+          "fcpMs": 1016,
+          "lcpMs": 1016,
+          "tbtMs": null,
+          "cls": 0,
+          "siMs": 1021,
+          "totalBytes": 259748,
+          "crawlable": 0
+        }
+      },
+      "/sponsor": {
+        "before": {
+          "performance": 87,
+          "accessibility": 96,
+          "bestPractices": 96,
+          "seo": 100,
+          "fcpMs": 969,
+          "lcpMs": 969,
+          "tbtMs": 512,
+          "cls": 0.0017,
+          "siMs": 1571,
+          "totalBytes": 959354,
+          "crawlable": 1
+        },
+        "after": {
+          "performance": 90,
+          "accessibility": 100,
+          "bestPractices": 100,
+          "seo": 66,
+          "fcpMs": 959,
+          "lcpMs": 959,
+          "tbtMs": 396,
+          "cls": 0,
+          "siMs": 1117,
+          "totalBytes": 114728,
+          "crawlable": 0
+        }
+      }
+    }
+  }
+}
