@@ -29,6 +29,9 @@ jobs:
     name: Publish to npm
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Required reviewers on this environment approve each publish, and the npm
+    # Trusted Publisher names it, so npm refuses a publish from any other job.
+    environment: release
     permissions:
       contents: read
       id-token: write   # Required for npm Trusted Publishing + provenance attestations.
