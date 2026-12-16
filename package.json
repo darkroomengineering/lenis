@@ -91,6 +91,14 @@
       "types": "./dist/lenis.d.ts",
       "default": "./dist/lenis.mjs"
     },
+    "./core": {
+      "types": "./dist/lenis-core.d.ts",
+      "default": "./dist/lenis-core.mjs"
+    },
+    "./plugins": {
+      "types": "./dist/lenis-plugins.d.ts",
+      "default": "./dist/lenis-plugins.mjs"
+    },
     "./react": {
       "types": "./dist/lenis-react.d.ts",
       "default": "./dist/lenis-react.mjs"

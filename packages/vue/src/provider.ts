@@ -18,16 +18,11 @@ import {
   watch,
 } from 'vue'
 
-import { globalAddCallback, globalLenis, globalRemoveCallback } from './store'
+import { globalContext, type VueLenisContext } from './store'
 
-export const LenisSymbol: InjectionKey<ShallowRef<Lenis | undefined>> =
-  Symbol('LenisContext')
-export const AddCallbackSymbol: InjectionKey<
-  ((callback: ScrollCallback, priority: number) => void) | undefined
-> = Symbol('AddCallback')
-export const RemoveCallbackSymbol: InjectionKey<
-  ((callback: ScrollCallback) => void) | undefined
-> = Symbol('RemoveCallback')
+export const LenisContextSymbol: InjectionKey<
+  ShallowRef<VueLenisContext | null>
+> = Symbol('LenisContext')
 
 export type LenisExposed = {
   wrapper?: HTMLDivElement
@@ -59,24 +54,19 @@ const VueLenisImpl = defineComponent({
     const lenisRef = shallowRef<Lenis>()
     const wrapper = ref<HTMLDivElement>()
     const content = ref<HTMLDivElement>()
-    // Setup exposed properties
     expose<ToRefs<LenisExposed>>({
       lenis: lenisRef,
       wrapper,
       content,
     })
 
-    // Sync options
     watch(
       [() => props.options, wrapper, content],
       () => {
-        const isClient = typeof window !== 'undefined'
-
-        if (!isClient) return
-
+        if (typeof window === 'undefined') return
         if (!(props.root || (wrapper.value && content.value))) return
 
-        lenisRef.value = new Lenis({
+        const instance = new Lenis({
           ...props.options,
           ...(!props.root
             ? {
@@ -86,10 +76,13 @@ const VueLenisImpl = defineComponent({
             : {}),
           autoRaf: props.options?.autoRaf ?? props.autoRaf,
         })
+        lenisRef.value = instance
 
         onWatcherCleanup(() => {
-          lenisRef.value?.destroy()
-          lenisRef.value = undefined
+          instance.destroy()
+          if (lenisRef.value === instance) {
+            lenisRef.value = undefined
+          }
         })
       },
       { deep: true, immediate: true }
@@ -117,23 +110,34 @@ const VueLenisImpl = defineComponent({
       }
     }
 
+    const contextRef = shallowRef<VueLenisContext | null>({
+      kind: 'pending',
+      addCallback,
+      removeCallback,
+    })
+
     watch(
       [lenisRef, () => props.root],
       ([lenis, root]) => {
         lenis?.on('scroll', onScroll)
+        const nextCtx: VueLenisContext = lenis
+          ? { kind: 'ready', lenis, addCallback, removeCallback }
+          : { kind: 'pending', addCallback, removeCallback }
+        contextRef.value = nextCtx
 
-        if (root) {
-          globalLenis.value = lenis
-          globalAddCallback.value = addCallback
-          globalRemoveCallback.value = removeCallback
+        if (root && nextCtx.kind === 'ready') {
+          globalContext.value = nextCtx
         }
 
         onWatcherCleanup(() => {
           lenis?.off('scroll', onScroll)
-          if (root) {
-            globalLenis.value = undefined
-            globalAddCallback.value = undefined
-            globalRemoveCallback.value = undefined
+          if (
+            root &&
+            lenis &&
+            globalContext.value?.kind === 'ready' &&
+            globalContext.value.lenis === lenis
+          ) {
+            globalContext.value = null
           }
         })
       },
@@ -141,9 +145,7 @@ const VueLenisImpl = defineComponent({
     )
 
     if (!props.root) {
-      provide(LenisSymbol, lenisRef)
-      provide(AddCallbackSymbol, addCallback)
-      provide(RemoveCallbackSymbol, removeCallback)
+      provide(LenisContextSymbol, contextRef)
     }
 
     return () => {
@@ -163,10 +165,8 @@ export const VueLenis = VueLenisImpl as typeof VueLenisImpl & {
 
 export const vueLenisPlugin: Plugin = (app) => {
   app.component('vue-lenis', VueLenis)
-  // Setup a global provide to silence top level useLenis injection warning
-  app.provide(LenisSymbol, shallowRef(undefined))
-  app.provide(AddCallbackSymbol, undefined)
-  app.provide(RemoveCallbackSymbol, undefined)
+  // Silence top-level useLenis injection warning while keeping fallback to globalContext
+  app.provide(LenisContextSymbol, shallowRef<VueLenisContext | null>(null))
 }
 
 // @ts-expect-error

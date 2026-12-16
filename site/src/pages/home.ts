@@ -25,7 +25,7 @@ const FEATURE_CARDS: readonly FeatureCardItem[] = [
   { textHtml: 'Attach Lenis to any element' },
   { textHtml: 'Scroll horizontally and vertically' },
   { textHtml: 'Infinite scrolling' },
-  { textHtml: 'Lightweight <br /> (under 6kb)' },
+  { textHtml: 'Lightweight <br /> (under 1kb core)' },
 ]
 
 export function renderHomePage(opts: {
@@ -243,7 +243,7 @@ The smooth scroll library by [darkroom.engineering](https://darkroom.engineering
 4. Attach Lenis to any element
 5. Scroll horizontally and vertically
 6. Infinite scrolling
-7. Lightweight (under 6kb)
+7. Lightweight (under 1kb core)
 
 ## Links
 

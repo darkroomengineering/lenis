@@ -9,32 +9,25 @@ import {
   watch,
 } from 'vue'
 
-import {
-  AddCallbackSymbol,
-  LenisSymbol,
-  RemoveCallbackSymbol,
-} from './provider'
-import { globalAddCallback, globalLenis, globalRemoveCallback } from './store'
+import { LenisContextSymbol } from './provider'
+import { globalContext, type VueLenisContext } from './store'
 
 export function useLenis(
   callback?: ScrollCallback,
   priority = 0
 ): ComputedRef<Lenis | undefined> {
-  const lenisInjection = inject(LenisSymbol)
-  const addCallbackInjection = inject(AddCallbackSymbol)
-  const removeCallbackInjection = inject(RemoveCallbackSymbol)
+  const localContext = inject(LenisContextSymbol, null)
 
-  const addCallback = computed(() =>
-    addCallbackInjection ? addCallbackInjection : globalAddCallback.value
-  )
-  const removeCallback = computed(() =>
-    removeCallbackInjection
-      ? removeCallbackInjection
-      : globalRemoveCallback.value
+  // Local non-root provider takes precedence even while pending so callbacks
+  // never bind to the nested provider while reading the global root instance.
+  const activeContext = computed<VueLenisContext | null>(
+    () => localContext?.value ?? globalContext.value
   )
 
   const lenis = computed(() =>
-    lenisInjection?.value ? lenisInjection.value : globalLenis.value
+    activeContext.value?.kind === 'ready'
+      ? activeContext.value.lenis
+      : undefined
   )
 
   if (typeof window !== 'undefined') {
@@ -52,20 +45,21 @@ export function useLenis(
   }
 
   watch(
-    [lenis, addCallback, removeCallback],
-    ([lenis, addCallback, removeCallback]) => {
-      if (!(lenis && addCallback && removeCallback && callback)) return
+    activeContext,
+    (ctx) => {
+      if (ctx?.kind !== 'ready' || !callback) return
 
-      addCallback?.(callback, priority)
-      callback?.(lenis!)
+      ctx.addCallback(callback, priority)
+      callback(ctx.lenis)
 
       onWatcherCleanup(() => {
-        removeCallback?.(callback)
+        ctx.removeCallback(callback)
       })
     },
     {
       immediate: true,
     }
   )
+
   return lenis
 }

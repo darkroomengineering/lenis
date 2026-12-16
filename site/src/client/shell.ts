@@ -145,47 +145,94 @@ function initNewsletterForms(signal: AbortSignal): void {
   }
 }
 
+type MenuState =
+  | { kind: 'closed' }
+  | { kind: 'opening'; rafId: number }
+  | { kind: 'open' }
+  | { kind: 'closing'; timerId: number }
+
 function initMobileMenu(lenis: Lenis, signal: AbortSignal): void {
   const toggle = document.getElementById('mobile-menu-toggle')
   const menu = document.getElementById('mobile-menu')
   if (!toggle || !menu) return
 
-  let open = false
-  const setOpen = (next: boolean) => {
-    open = next
-    toggle.setAttribute('aria-expanded', String(open))
-    toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu')
-    if (open) {
+  let state: MenuState = { kind: 'closed' }
+
+  const cancelPending = () => {
+    if (state.kind === 'opening') cancelAnimationFrame(state.rafId)
+    else if (state.kind === 'closing') window.clearTimeout(state.timerId)
+  }
+
+  const transition = (action: 'open' | 'close' | 'raf' | 'closed-timer') => {
+    if (action === 'open') {
+      if (state.kind === 'opening' || state.kind === 'open') return
+      cancelPending()
+      toggle.setAttribute('aria-expanded', 'true')
+      toggle.setAttribute('aria-label', 'Close menu')
       menu.hidden = false
-      requestAnimationFrame(() => menu.classList.add('is-open'))
       document.documentElement.classList.add('nav')
       lenis.stop()
-    } else {
+      const rafId = requestAnimationFrame(() => transition('raf'))
+      state = { kind: 'opening', rafId }
+      return
+    }
+    if (action === 'raf') {
+      if (state.kind !== 'opening') return
+      menu.classList.add('is-open')
+      state = { kind: 'open' }
+      return
+    }
+    if (action === 'close') {
+      if (state.kind === 'closed' || state.kind === 'closing') return
+      cancelPending()
+      toggle.setAttribute('aria-expanded', 'false')
+      toggle.setAttribute('aria-label', 'Open menu')
       menu.classList.remove('is-open')
       document.documentElement.classList.remove('nav')
       lenis.start()
-      window.setTimeout(() => {
-        if (!open) menu.hidden = true
-      }, 300)
+      const timerId = window.setTimeout(() => transition('closed-timer'), 300)
+      state = { kind: 'closing', timerId }
+      return
     }
+    if (state.kind !== 'closing') return
+    menu.hidden = true
+    state = { kind: 'closed' }
   }
 
-  toggle.addEventListener('click', () => setOpen(!open), { signal })
+  const isExpanded = () => state.kind === 'opening' || state.kind === 'open'
+
+  toggle.addEventListener(
+    'click',
+    () => transition(isExpanded() ? 'close' : 'open'),
+    { signal }
+  )
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.key === 'Escape' && open) setOpen(false)
+      if (e.key === 'Escape' && isExpanded()) transition('close')
     },
     { signal }
   )
   menu.addEventListener(
     'click',
     (e) => {
-      if ((e.target as Element).closest('a')) setOpen(false)
+      if ((e.target as Element).closest('a')) transition('close')
     },
     { signal }
   )
+  signal.addEventListener('abort', cancelPending, { once: true })
 }
+
+type CursorState =
+  | { kind: 'hidden' }
+  | {
+      kind: 'visible'
+      tx: number
+      ty: number
+      cx: number
+      cy: number
+      stopRaf: (() => void) | null
+    }
 
 function initCustomCursor(signal: AbortSignal): () => void {
   const el = document.getElementById('custom-cursor')
@@ -193,55 +240,86 @@ function initCustomCursor(signal: AbortSignal): () => void {
     return () => {}
   }
 
-  let tx = -100
-  let ty = -100
-  let cx = -100
-  let cy = -100
-  let active = false
-  let stopRaf: (() => void) | null = null
+  let state: CursorState = { kind: 'hidden' }
 
   const tick = (_time: number, dt: number) => {
+    if (state.kind !== 'visible') return
     const k = 1 - Math.exp(-12 * Math.min(dt * 0.001, 0.05))
-    cx += (tx - cx) * k
-    cy += (ty - cy) * k
-    el.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`
-    if (Math.hypot(tx - cx, ty - cy) < 0.25 && stopRaf) {
-      stopRaf()
-      stopRaf = null
+    state.cx += (state.tx - state.cx) * k
+    state.cy += (state.ty - state.cy) * k
+    el.style.transform = `translate3d(${state.cx.toFixed(1)}px, ${state.cy.toFixed(1)}px, 0)`
+    if (Math.hypot(state.tx - state.cx, state.ty - state.cy) < 0.25) {
+      transition({ type: 'settled' })
+    }
+  }
+
+  const transition = (
+    event:
+      | { type: 'move'; x: number; y: number; pointer: boolean }
+      | { type: 'leave' }
+      | { type: 'settled' }
+  ) => {
+    if (event.type === 'move') {
+      if (state.kind === 'hidden') {
+        el.classList.add('is-visible')
+        el.style.transform = `translate3d(${event.x.toFixed(1)}px, ${event.y.toFixed(1)}px, 0)`
+        state = {
+          kind: 'visible',
+          tx: event.x,
+          ty: event.y,
+          cx: event.x,
+          cy: event.y,
+          stopRaf: addRaf(tick, 10),
+        }
+      } else {
+        state.tx = event.x
+        state.ty = event.y
+        if (!state.stopRaf) state.stopRaf = addRaf(tick, 10)
+      }
+      el.classList.toggle('is-pointer', event.pointer)
+      return
+    }
+    if (event.type === 'leave') {
+      if (state.kind === 'visible') {
+        state.stopRaf?.()
+        el.classList.remove('is-visible')
+        state = { kind: 'hidden' }
+      }
+      return
+    }
+    if (state.kind === 'visible' && state.stopRaf) {
+      state.stopRaf()
+      state.stopRaf = null
     }
   }
 
   window.addEventListener(
     'pointermove',
     (e) => {
-      tx = e.clientX
-      ty = e.clientY
-      if (!active) {
-        active = true
-        cx = tx
-        cy = ty
-        el.classList.add('is-visible')
-      }
-      const isInteractive = Boolean(
+      const pointer = Boolean(
         (e.target as Element | null)?.closest(
           'a,button,input,label,select,textarea,[data-cursor="pointer"]'
         )
       )
-      el.classList.toggle('is-pointer', isInteractive)
-      if (!stopRaf) stopRaf = addRaf(tick, 10)
+      transition({ type: 'move', x: e.clientX, y: e.clientY, pointer })
     },
     { passive: true, signal }
   )
 
   document.addEventListener(
     'pointerleave',
-    () => {
-      el.classList.remove('is-visible')
-    },
-    { signal }
+    () => transition({ type: 'leave' }),
+    {
+      signal,
+    }
   )
 
-  return () => stopRaf?.()
+  return () => {
+    if (state.kind === 'visible') {
+      state.stopRaf?.()
+      state = { kind: 'hidden' }
+    }
+  }
 }
 
 function initDebugToggle(signal: AbortSignal): () => void {
