@@ -317,7 +317,13 @@ async function probeOnce(context, url) {
 async function measureWebAB() {
   const browser = await chromium.launch({
     headless: true,
-    args: ['--use-gl=angle', '--use-angle=metal', '--enable-webgl'],
+    channel: 'chromium',
+    args: [
+      '--use-gl=angle',
+      '--use-angle=metal',
+      '--enable-webgl',
+      '--enable-unsafe-webgpu',
+    ],
   })
   const rawLogs = []
   const routeResults = {}
@@ -488,15 +494,6 @@ async function measureWebAB() {
 mkdirSync(resolve(process.cwd(), '.nulla/evidence'), { recursive: true })
 
 const lib = await measureLibraryAB()
-const libLogText = `${lib.rawLibLogs.join('\n')}\n`
-writeFileSync(
-  resolve(process.cwd(), '.nulla/evidence/bench-raw-library.jsonl'),
-  libLogText
-)
-writeFileSync(
-  resolve(process.cwd(), '.nulla/evidence/library-ab.json'),
-  `${JSON.stringify({ measuredAt: new Date().toISOString(), ...lib, rawLibLogs: undefined }, null, 2)}\n`
-)
 
 const web = await measureWebAB()
 const webLogText = `${web.rawLogs.join('\n')}\n`
@@ -537,7 +534,7 @@ const benchmarkDoc = {
     },
   },
   notes:
-    'Alternating 5-pair A/B comparison of live https://lenis.dev (Next.js + React + Three.js + GSAP) vs clean-room Nulla deployment on the same Vercel CDN edge, plus alternating 5-pair library microbenchmarks archived in .nulla/evidence/library-ab.json.',
+    'Alternating 5-pair A/B comparison of live https://lenis.dev (Next.js + React + Three.js + GSAP) vs clean-room Nulla deployment on the same Vercel CDN edge.',
 }
 
 writeFileSync(
