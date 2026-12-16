@@ -1,27 +1,43 @@
 import { type DebouncedFunction, debounce } from './debounce'
 import type { SnapDirection } from './types'
 
-function removeParentSticky(element: HTMLElement) {
+type StickyElement = {
+  element: HTMLElement
+  position: string
+  priority: string
+}
+
+// Make the element and its sticky offset parents static. Returns them for
+// restoring, since a static ancestor is no longer an offset parent.
+function removeParentSticky(
+  element: HTMLElement,
+  removed: StickyElement[] = []
+) {
   const position = getComputedStyle(element).position
 
   if (position === 'sticky') {
+    removed.push({
+      element,
+      position: element.style.getPropertyValue('position'),
+      priority: element.style.getPropertyPriority('position'),
+    })
     element.style.setProperty('position', 'static')
-    element.dataset.sticky = 'true'
   }
 
   if (element.offsetParent) {
-    removeParentSticky(element.offsetParent as HTMLElement)
+    removeParentSticky(element.offsetParent as HTMLElement, removed)
   }
+
+  return removed
 }
 
-function addParentSticky(element: HTMLElement) {
-  if (element?.dataset?.sticky === 'true') {
-    element.style.removeProperty('position')
-    delete element.dataset.sticky
-  }
-
-  if (element.offsetParent) {
-    addParentSticky(element.offsetParent as HTMLElement)
+function addParentSticky(removed: StickyElement[]) {
+  for (const { element, position, priority } of removed) {
+    if (position) {
+      element.style.setProperty('position', position, priority)
+    } else {
+      element.style.removeProperty('position')
+    }
   }
 }
 
@@ -131,9 +147,6 @@ export class SnapElement {
     this.debouncedWrapperResize.cancel()
     this.wrapperResizeObserver.disconnect()
     this.resizeObserver.disconnect()
-    if (this.options.ignoreSticky) {
-      addParentSticky(this.element)
-    }
   }
 
   setRect({
@@ -180,7 +193,9 @@ export class SnapElement {
     let top: number
     let left: number
 
-    if (this.options.ignoreSticky) removeParentSticky(this.element)
+    const sticky = this.options.ignoreSticky
+      ? removeParentSticky(this.element)
+      : []
     try {
       if (this.options.ignoreTransform) {
         top = offsetTop(this.element)
@@ -191,7 +206,7 @@ export class SnapElement {
         left = rect.left + scrollLeft(this.element)
       }
     } finally {
-      if (this.options.ignoreSticky) addParentSticky(this.element)
+      addParentSticky(sticky)
     }
 
     this.setRect({ top, left })

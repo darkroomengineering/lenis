@@ -311,10 +311,18 @@ export class Snap {
       item.direction === undefined ||
       (scrollDirection !== 0 && item.direction === scrollDirection)
 
+    const isDirectional =
+      this.options.type === 'lock' || this.options.mode === 'directional'
+
+    // `lock` and `directional` advance strictly past the current position.
+    // Closest modes include the snap point the page is currently on.
     let prevSnapIndex = -1
     for (let i = snaps.length - 1; i >= 0; i--) {
       const item = snaps[i]!
-      if (item.value < scroll && isEligible(item)) {
+      if (
+        (isDirectional ? item.value < scroll : item.value <= scroll) &&
+        isEligible(item)
+      ) {
         prevSnapIndex = i
         break
       }
@@ -331,7 +339,7 @@ export class Snap {
 
     let snapIndex: number | undefined
 
-    if (this.options.type === 'lock' || this.options.mode === 'directional') {
+    if (isDirectional) {
       if (delta > 0) {
         snapIndex = nextSnapIndex
       } else if (delta < 0) {
@@ -358,6 +366,12 @@ export class Snap {
 
     const snap = snaps[snapIndex]!
     const distance = Math.abs(scroll - snap.value)
+
+    // already on it: nothing to snap to, but next() and previous() start from it
+    if (distance === 0 && this.lenis.targetScroll === snap.value) {
+      this.currentSnapIndex = snapIndex
+      return
+    }
 
     if (distance <= this.distanceThreshold) {
       this.goTo(snapIndex)

@@ -17,6 +17,7 @@ export function debounce<Args extends unknown[]>(
     }, delay)
   } as DebouncedFunction<Args>
 
+  /** Drop the call that is waiting, if any */
   debounced.cancel = () => {
     clearTimeout(timer)
     timer = undefined
