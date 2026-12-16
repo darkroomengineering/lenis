@@ -9,6 +9,9 @@ name: Release
 #   - Configure `lenis` with a Trusted Publisher pointing at:
 #       repository:    darkroomengineering/lenis
 #       workflow file: release.yml (filename only)
+#       environment:   release
+#   - In the repository settings, give the `release` environment required reviewers
+#     and limit it to `v*` tags.
 #   - Revoke every classic / automation npm token after the first successful run.
 
 on:
