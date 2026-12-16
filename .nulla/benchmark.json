@@ -1,0 +1,668 @@
+{
+  "schemaVersion": "2.0",
+  "project": "lenis",
+  "nullaRevision": "4aaddf281ce69895c4346bc172dffc0f61fe77b7",
+  "builds": {
+    "original": {
+      "revision": "lenis-website-main",
+      "url": "https://lenis.dev",
+      "role": "baseline"
+    },
+    "live": {
+      "revision": "nulla",
+      "url": "https://lenis-nulla.vercel.app",
+      "role": "candidate"
+    }
+  },
+  "profiles": {
+    "desktop-chromium": {
+      "measuredAt": "2026-12-16T20:56:56.246Z",
+      "warmedUp": true,
+      "rawLog": {
+        "path": ".nulla/evidence/bench-raw-web.jsonl",
+        "sha256": "44842e7441343944d803d739f38c6ea7e5a91ec377bf6c52a3e1dae5a71296fd"
+      },
+      "device": {
+        "floor": "Desktop Chromium (unthrottled local macOS host)",
+        "model": "darwin arm64 (Apple M1 Max)",
+        "kind": "physical",
+        "energyMethod": "proxy-only"
+      },
+      "routes": {
+        "/": {
+          "cold": {
+            "original": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 596,
+                  "min": 432,
+                  "max": 644,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 3.92,
+                  "min": 1.19,
+                  "max": 32,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 726624,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 1232468,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 122.67,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 66,
+                  "unit": "count"
+                }
+              }
+            },
+            "live": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 520,
+                  "min": 436,
+                  "max": 556,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 8.33,
+                  "min": 2.82,
+                  "max": 64,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 21048,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 270481,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 13.71,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 10,
+                  "unit": "count"
+                }
+              }
+            }
+          },
+          "warm": {
+            "original": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 160,
+                  "min": 136,
+                  "max": 272,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 2.23,
+                  "min": 1.47,
+                  "max": 10.14,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 0,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 68180,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 122.72,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 66,
+                  "unit": "count"
+                }
+              }
+            },
+            "live": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 148,
+                  "min": 108,
+                  "max": 168,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 4.37,
+                  "min": 2.08,
+                  "max": 40,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 0,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 314,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 16.26,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 10,
+                  "unit": "count"
+                }
+              }
+            }
+          }
+        },
+        "/showcase": {
+          "cold": {
+            "original": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 716,
+                  "min": 688,
+                  "max": 732,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 1.66,
+                  "min": 1.33,
+                  "max": 5.19,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 724652,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 1244179,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 96.01,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 69,
+                  "unit": "count"
+                }
+              }
+            },
+            "live": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 484,
+                  "min": 440,
+                  "max": 560,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 1.82,
+                  "min": 1.1,
+                  "max": 38.99,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 16636,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 306512,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 11.25,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 23,
+                  "unit": "count"
+                }
+              }
+            }
+          },
+          "warm": {
+            "original": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 288,
+                  "min": 256,
+                  "max": 408,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 2.49,
+                  "min": 1.28,
+                  "max": 4.21,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 0,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 67816,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 96.54,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 69,
+                  "unit": "count"
+                }
+              }
+            },
+            "live": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 140,
+                  "min": 116,
+                  "max": 172,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 2.6,
+                  "min": 1.07,
+                  "max": 96,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 0,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 288,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 9.56,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 23,
+                  "unit": "count"
+                }
+              }
+            }
+          }
+        },
+        "/templates": {
+          "cold": {
+            "original": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 516,
+                  "min": 496,
+                  "max": 668,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 2.5,
+                  "min": 1.36,
+                  "max": 3.88,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0.02,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 724892,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 1151124,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 88.95,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 69,
+                  "unit": "count"
+                }
+              }
+            },
+            "live": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 512,
+                  "min": 452,
+                  "max": 592,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 1.16,
+                  "min": 1,
+                  "max": 80,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 16161,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 261818,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 11.39,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 24,
+                  "unit": "count"
+                }
+              }
+            }
+          },
+          "warm": {
+            "original": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 164,
+                  "min": 156,
+                  "max": 240,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 2.86,
+                  "min": 1.19,
+                  "max": 64,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0.02,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 0,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 67810,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 82.7,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 69,
+                  "unit": "count"
+                }
+              }
+            },
+            "live": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 148,
+                  "min": 124,
+                  "max": 156,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 24,
+                  "min": 1.06,
+                  "max": 72,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 0,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 290,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 8.25,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 24,
+                  "unit": "count"
+                }
+              }
+            }
+          }
+        },
+        "/sponsor": {
+          "cold": {
+            "original": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 536,
+                  "min": 452,
+                  "max": 816,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 5.92,
+                  "min": 1.77,
+                  "max": 40,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 724373,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 949853,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 85.88,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 57,
+                  "unit": "count"
+                }
+              }
+            },
+            "live": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 524,
+                  "min": 456,
+                  "max": 588,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 11.32,
+                  "min": 1.4,
+                  "max": 80,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 16188,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 106453,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 11.25,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 8,
+                  "unit": "count"
+                }
+              }
+            }
+          },
+          "warm": {
+            "original": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 200,
+                  "min": 128,
+                  "max": 228,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 3.61,
+                  "min": 2.54,
+                  "max": 72,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 0,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 67838,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 86.62,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 57,
+                  "unit": "count"
+                }
+              }
+            },
+            "live": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 156,
+                  "min": 112,
+                  "max": 184,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "firstInteractionResponse": {
+                  "median": 4.48,
+                  "min": 2.43,
+                  "max": 16,
+                  "runs": 5,
+                  "unit": "ms"
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedJavaScript": {
+                  "value": 0,
+                  "unit": "bytes"
+                },
+                "compressedTransfer": {
+                  "value": 259,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "value": 11.42,
+                  "unit": "ms"
+                },
+                "requests": {
+                  "value": 8,
+                  "unit": "count"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "notes": "Alternating 5-pair A/B comparison of live https://lenis.dev (Next.js + React + Three.js + GSAP) vs clean-room Nulla deployment on the same Vercel CDN edge."
+}

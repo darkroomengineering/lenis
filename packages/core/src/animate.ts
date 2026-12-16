@@ -16,14 +16,7 @@ import type { EasingFunction, FromToOptions, OnUpdateCallback } from './types'
 // `scrollend` and a `scrollTo` lock about 0.4s more.
 const EPSILON = 0.05
 
-/**
- * Animate class to handle value animations with lerping or easing
- *
- * @example
- * const animate = new Animate()
- * animate.fromTo(0, 100, { duration: 1, easing: (t) => t })
- * animate.advance(0.5) // 50
- */
+// Animate class to handle value animations with lerping or easing
 export class Animate {
   isRunning = false
   value = 0
@@ -31,38 +24,35 @@ export class Animate {
   to = 0
   currentTime = 0
 
-  // These are instanciated in the fromTo method
+  // These are instantiated in the fromTo method
   lerp?: number
   duration?: number
   easing?: EasingFunction
   onUpdate?: OnUpdateCallback
 
-  /**
-   * Advance the animation by the given delta time
-   *
-   * @param deltaTime - The time in seconds to advance the animation
-   */
+  // Advance the animation by deltaTime (in seconds)
   advance(deltaTime: number) {
     if (!this.isRunning) return
 
     let completed = false
+    const { duration, easing, lerp, to } = this
 
-    if (this.duration && this.easing) {
+    if (duration && easing) {
       this.currentTime += deltaTime
-      const linearProgress = clamp(0, this.currentTime / this.duration, 1)
+      const linearProgress = clamp(0, this.currentTime / duration, 1)
 
       completed = linearProgress >= 1
-      const easedProgress = completed ? 1 : this.easing(linearProgress)
-      this.value = this.from + (this.to - this.from) * easedProgress
-    } else if (this.lerp) {
-      this.value = damp(this.value, this.to, this.lerp * 60, deltaTime)
-      if (Math.abs(this.to - this.value) < EPSILON) {
-        this.value = this.to
+      const easedProgress = completed ? 1 : easing(linearProgress)
+      this.value = this.from + (to - this.from) * easedProgress
+    } else if (lerp) {
+      this.value = damp(this.value, to, lerp * 60, deltaTime)
+      if (Math.abs(to - this.value) < EPSILON) {
+        this.value = to
         completed = true
       }
     } else {
       // If no easing or lerp, just jump to the end value
-      this.value = this.to
+      this.value = to
       completed = true
     }
 
@@ -74,19 +64,12 @@ export class Animate {
     this.onUpdate?.(this.value, completed)
   }
 
-  /** Stop the animation */
+  // Stop the animation
   stop() {
     this.isRunning = false
   }
 
-  /**
-   * Set up the animation from a starting value to an ending value
-   * with optional parameters for lerping, duration, easing, and onUpdate callback
-   *
-   * @param from - The starting value
-   * @param to - The ending value
-   * @param options - Options for the animation
-   */
+  // Set up the animation from a starting value to an ending value
   fromTo(
     from: number,
     to: number,

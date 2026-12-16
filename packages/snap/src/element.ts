@@ -1,4 +1,5 @@
-import { debounce } from './debounce'
+import { type DebouncedFunction, debounce } from './debounce'
+import type { SnapDirection } from './types'
 
 type StickyElement = {
   element: HTMLElement
@@ -14,9 +15,7 @@ function removeParentSticky(
 ) {
   const position = getComputedStyle(element).position
 
-  const isSticky = position === 'sticky'
-
-  if (isSticky) {
+  if (position === 'sticky') {
     removed.push({
       element,
       position: element.style.getPropertyValue('position'),
@@ -42,7 +41,7 @@ function addParentSticky(removed: StickyElement[]) {
   }
 }
 
-function offsetTop(element: HTMLElement, accumulator = 0) {
+function offsetTop(element: HTMLElement, accumulator = 0): number {
   const top = accumulator + element.offsetTop
   if (element.offsetParent) {
     return offsetTop(element.offsetParent as HTMLElement, top)
@@ -50,7 +49,7 @@ function offsetTop(element: HTMLElement, accumulator = 0) {
   return top
 }
 
-function offsetLeft(element: HTMLElement, accumulator = 0) {
+function offsetLeft(element: HTMLElement, accumulator = 0): number {
   const left = accumulator + element.offsetLeft
   if (element.offsetParent) {
     return offsetLeft(element.offsetParent as HTMLElement, left)
@@ -58,7 +57,7 @@ function offsetLeft(element: HTMLElement, accumulator = 0) {
   return left
 }
 
-function scrollTop(element: HTMLElement, accumulator = 0) {
+function scrollTop(element: HTMLElement, accumulator = 0): number {
   const top = accumulator + element.scrollTop
   if (element.offsetParent) {
     return scrollTop(element.offsetParent as HTMLElement, top)
@@ -66,7 +65,7 @@ function scrollTop(element: HTMLElement, accumulator = 0) {
   return top + window.scrollY
 }
 
-function scrollLeft(element: HTMLElement, accumulator = 0) {
+function scrollLeft(element: HTMLElement, accumulator = 0): number {
   const left = accumulator + element.scrollLeft
   if (element.offsetParent) {
     return scrollLeft(element.offsetParent as HTMLElement, left)
@@ -78,6 +77,11 @@ export type SnapElementOptions = {
   align?: string | string[]
   ignoreSticky?: boolean
   ignoreTransform?: boolean
+  /**
+   * Only trigger this snap point when scrolling in the specified direction:
+   * `1` for forward (down/right), `-1` for backward (up/left).
+   */
+  direction?: SnapDirection
 }
 
 type Rect = {
@@ -96,11 +100,10 @@ export class SnapElement {
   element: HTMLElement
   options: SnapElementOptions
   align: string[]
-  // @ts-expect-error
-  rect: Rect = {}
+  rect: Rect
   wrapperResizeObserver: ResizeObserver
   resizeObserver: ResizeObserver
-  debouncedWrapperResize: (() => void) & { cancel: () => void }
+  debouncedWrapperResize: DebouncedFunction<[]>
 
   constructor(
     element: HTMLElement,
@@ -108,13 +111,23 @@ export class SnapElement {
       align = ['start'],
       ignoreSticky = true,
       ignoreTransform = false,
+      direction,
     }: SnapElementOptions = {}
   ) {
     this.element = element
-
-    this.options = { align, ignoreSticky, ignoreTransform }
-
+    this.options = { align, ignoreSticky, ignoreTransform, direction }
     this.align = [align].flat()
+    this.rect = {
+      top: 0,
+      left: 0,
+      width: 0,
+      height: 0,
+      x: 0,
+      y: 0,
+      bottom: 0,
+      right: 0,
+      element,
+    }
 
     this.debouncedWrapperResize = debounce(this.onWrapperResize, 500)
 
@@ -131,9 +144,9 @@ export class SnapElement {
   }
 
   destroy() {
+    this.debouncedWrapperResize.cancel()
     this.wrapperResizeObserver.disconnect()
     this.resizeObserver.disconnect()
-    this.debouncedWrapperResize.cancel()
   }
 
   setRect({
@@ -161,8 +174,9 @@ export class SnapElement {
       width === this.rect.width &&
       height === this.rect.height &&
       element === this.rect.element
-    )
+    ) {
       return
+    }
 
     this.rect.top = top
     this.rect.y = top
@@ -172,24 +186,28 @@ export class SnapElement {
     this.rect.x = left
     this.rect.bottom = top + height
     this.rect.right = left + width
+    this.rect.element = element
   }
 
   onWrapperResize = () => {
-    let top: number | undefined
-    let left: number | undefined
+    let top: number
+    let left: number
 
     const sticky = this.options.ignoreSticky
       ? removeParentSticky(this.element)
       : []
-    if (this.options.ignoreTransform) {
-      top = offsetTop(this.element)
-      left = offsetLeft(this.element)
-    } else {
-      const rect = this.element.getBoundingClientRect()
-      top = rect.top + scrollTop(this.element)
-      left = rect.left + scrollLeft(this.element)
+    try {
+      if (this.options.ignoreTransform) {
+        top = offsetTop(this.element)
+        left = offsetLeft(this.element)
+      } else {
+        const rect = this.element.getBoundingClientRect()
+        top = rect.top + scrollTop(this.element)
+        left = rect.left + scrollLeft(this.element)
+      }
+    } finally {
+      addParentSticky(sticky)
     }
-    addParentSticky(sticky)
 
     this.setRect({ top, left })
   }

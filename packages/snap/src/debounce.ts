@@ -1,16 +1,21 @@
-export function debounce<CB extends (...args: unknown[]) => void>(
-  callback: CB,
+export interface DebouncedFunction<Args extends unknown[]> {
+  (...args: Args): void
+  cancel: () => void
+}
+
+export function debounce<Args extends unknown[]>(
+  callback: (...args: Args) => void,
   delay: number
-) {
+): DebouncedFunction<Args> {
   let timer: ReturnType<typeof setTimeout> | undefined
 
-  function debounced<T>(this: T, ...args: Parameters<typeof callback>): void {
+  const debounced = function <T>(this: T, ...args: Args) {
     clearTimeout(timer)
     timer = setTimeout(() => {
       timer = undefined
       callback.apply(this, args)
     }, delay)
-  }
+  } as DebouncedFunction<Args>
 
   /** Drop the call that is waiting, if any */
   debounced.cancel = () => {

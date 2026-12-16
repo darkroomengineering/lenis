@@ -1,0 +1,149 @@
+@layer tokens, base, components, pages;
+
+@layer tokens {
+  @font-face {
+    font-family: 'Anton';
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    src: url('/fonts/anton-400.woff2') format('woff2');
+  }
+
+  @font-face {
+    font-family: 'Panchang';
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+    src: url('/fonts/panchang-700.woff2') format('woff2');
+  }
+
+  @font-face {
+    font-family: 'Roboto';
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+    src: url('/fonts/roboto-var.woff2') format('woff2');
+  }
+
+  @property --header-bg {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: transparent;
+  }
+
+  :root {
+    --font-anton: 'Anton', sans-serif;
+    --font-panchang: 'Panchang', sans-serif;
+    --font-roboto: 'Roboto', sans-serif;
+
+    --device-width: 375;
+    --device-height: 650;
+    --vw: calc(100vw / var(--device-width));
+    --vh-unit: calc(100vh / var(--device-height));
+
+    --columns: 6;
+    --gap: calc(24 * var(--vw));
+    --safe: calc(16 * var(--vw));
+    --header-height: calc(56 * var(--vw));
+
+    --spacer-xl: calc(80 * var(--vw));
+    --spacer-lg: calc(64 * var(--vw));
+    --spacer-md: calc(48 * var(--vw));
+    --spacer-sm: calc(32 * var(--vw));
+    --spacer-xs: calc(32 * var(--vw));
+
+    --layout-width: calc(100vw - (2 * var(--safe)));
+    --column-width: calc(
+      (var(--layout-width) - (var(--columns) - 1) * var(--gap)) / var(--columns)
+    );
+
+    --ease-in-quad: cubic-bezier(0.55, 0.085, 0.68, 0.53);
+    --ease-in-out-quad: cubic-bezier(0.455, 0.03, 0.515, 0.955);
+    --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+    --ease-gleasing: cubic-bezier(0.4, 0, 0, 1);
+
+    --color-black: rgb(0, 0, 0);
+    --color-black-transparent: rgba(0, 0, 0, 0);
+    --color-white: rgb(239, 239, 239);
+    --color-white-transparent: rgba(239, 239, 239, 0);
+    --color-grey: rgb(176, 176, 176);
+    --color-pink: rgb(255, 152, 162);
+    --color-pink-transparent: rgba(255, 152, 162, 0);
+
+    --color-primary: var(--color-black);
+    --color-secondary: var(--color-white);
+    --color-contrast: var(--color-pink);
+    --theme-primary: var(--color-primary);
+    --theme-primary-transparent: var(--color-black-transparent);
+    --theme-secondary: var(--color-secondary);
+    --theme-secondary-50: color-mix(
+      in oklab,
+      var(--color-secondary) 50%,
+      transparent
+    );
+    --theme-secondary-10: color-mix(
+      in oklab,
+      var(--color-secondary) 10%,
+      transparent
+    );
+    --theme-contrast: var(--color-contrast);
+  }
+
+  @media (width >= 800px) {
+    :root {
+      --device-width: 1440;
+      --device-height: 816;
+      --columns: 12;
+      --gap: calc(24 * var(--vw));
+      --safe: calc(40 * var(--vw));
+      --header-height: calc(56 * var(--vw));
+      --spacer-xl: calc(192 * var(--vw));
+      --spacer-lg: calc(128 * var(--vw));
+      --spacer-md: calc(80 * var(--vw));
+      --spacer-sm: calc(64 * var(--vw));
+      --spacer-xs: calc(48 * var(--vw));
+    }
+  }
+
+  [data-theme='dark'] {
+    --color-primary: var(--color-black);
+    --color-secondary: var(--color-white);
+    --color-contrast: var(--color-pink);
+    --theme-primary: var(--color-black);
+    --theme-primary-transparent: var(--color-black-transparent);
+    --theme-secondary: var(--color-white);
+    --theme-secondary-50: rgba(239, 239, 239, 0.5);
+    --theme-secondary-10: rgba(239, 239, 239, 0.1);
+    --theme-contrast: var(--color-pink);
+    background-color: var(--color-primary);
+    color: var(--color-secondary);
+  }
+
+  [data-theme='light'] {
+    --color-primary: var(--color-white);
+    --color-secondary: var(--color-black);
+    --color-contrast: var(--color-pink);
+    --theme-primary: var(--color-white);
+    --theme-primary-transparent: var(--color-white-transparent);
+    --theme-secondary: var(--color-black);
+    --theme-secondary-50: rgba(0, 0, 0, 0.5);
+    --theme-secondary-10: rgba(0, 0, 0, 0.1);
+    --theme-contrast: var(--color-pink);
+    background-color: var(--color-primary);
+    color: var(--color-secondary);
+  }
+
+  [data-theme='contrast'] {
+    --color-primary: var(--color-pink);
+    --color-secondary: var(--color-black);
+    --color-contrast: var(--color-white);
+    --theme-primary: var(--color-pink);
+    --theme-primary-transparent: var(--color-pink-transparent);
+    --theme-secondary: var(--color-black);
+    --theme-secondary-50: rgba(0, 0, 0, 0.5);
+    --theme-secondary-10: rgba(0, 0, 0, 0.1);
+    --theme-contrast: var(--color-white);
+    background-color: var(--color-primary);
+    color: var(--color-secondary);
+  }
+}

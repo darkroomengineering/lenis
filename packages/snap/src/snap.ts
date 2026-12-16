@@ -1,7 +1,7 @@
 import type Lenis from 'lenis'
 import type { VirtualScrollData } from 'lenis'
 
-import { debounce } from './debounce'
+import { type DebouncedFunction, debounce } from './debounce'
 import type { SnapElementOptions } from './element'
 import { SnapElement } from './element'
 import type { SnapItem, SnapOptions } from './types'
@@ -37,7 +37,7 @@ type RequiredPick<T, F extends keyof T> = Omit<T, F> & Required<Pick<T, F>>
  * }
  */
 export class Snap {
-  options: RequiredPick<SnapOptions, 'type' | 'debounce'>
+  options: RequiredPick<SnapOptions, 'type' | 'debounce' | 'mode'>
   elements = new Map<UID, SnapElement>()
   snaps = new Map<UID, SnapItem>()
   viewport: { width: number; height: number } = {
@@ -45,13 +45,17 @@ export class Snap {
     height: window.innerHeight,
   }
   isStopped = false
-  onSnapDebounced: ((e: VirtualScrollData) => void) & { cancel: () => void }
+  onSnapDebounced: DebouncedFunction<[VirtualScrollData]>
   currentSnapIndex?: number
+
+  private readonly abortController = new AbortController()
 
   constructor(
     private lenis: Lenis,
     {
       type = 'proximity',
+      mode = 'closest',
+      lock,
       lerp,
       easing,
       duration,
@@ -69,6 +73,8 @@ export class Snap {
 
     this.options = {
       type,
+      mode,
+      lock,
       lerp,
       easing,
       duration,
@@ -79,27 +85,31 @@ export class Snap {
     }
 
     this.onWindowResize()
-    window.addEventListener('resize', this.onWindowResize)
+    window.addEventListener('resize', this.onWindowResize, {
+      signal: this.abortController.signal,
+    })
 
-    this.onSnapDebounced = debounce(
-      this.onSnap as (...args: unknown[]) => void,
-      this.options.debounce
-    )
+    this.onSnapDebounced = debounce(this.onSnap, this.options.debounce)
 
     this.lenis.on('virtual-scroll', this.onSnapDebounced)
+  }
+
+  private get isLocked(): boolean {
+    return this.options.type === 'lock' || this.options.lock === true
   }
 
   /**
    * Destroy the snap instance
    */
   destroy() {
-    this.lenis.off('virtual-scroll', this.onSnapDebounced)
-    // drop a pending snap
     this.onSnapDebounced.cancel()
-    window.removeEventListener('resize', this.onWindowResize)
+    this.lenis.off('virtual-scroll', this.onSnapDebounced)
+    this.abortController.abort()
     this.elements.forEach((element) => {
       element.destroy()
     })
+    this.elements.clear()
+    this.snaps.clear()
   }
 
   /**
@@ -117,18 +127,30 @@ export class Snap {
   }
 
   /**
-   * Add a snap to the snap instance
+   * Add a snap point (numeric scroll position or element) to the snap instance
    *
-   * @param value The value to snap to
-   * @param userData User data that will be forwarded through the snap event
+   * @param target The scroll value or element to snap to
+   * @param options Optional element/direction snap options
    * @returns Unsubscribe function
    */
-  add(value: number): () => void {
-    const id = uid()
+  add(value: number, options?: Pick<SnapItem, 'direction'>): () => void
+  add(element: HTMLElement, options?: SnapElementOptions): () => void
+  add(target: number | HTMLElement, options?: SnapElementOptions): () => void {
+    if (typeof target === 'number') {
+      const id = uid()
+      const item: SnapItem =
+        options?.direction !== undefined
+          ? { value: target, direction: options.direction }
+          : { value: target }
 
-    this.snaps.set(id, { value })
+      this.snaps.set(id, item)
 
-    return () => this.snaps.delete(id)
+      return () => {
+        this.snaps.delete(id)
+      }
+    }
+
+    return this.addElement(target, options)
   }
 
   /**
@@ -174,31 +196,35 @@ export class Snap {
   private computeSnaps = () => {
     const { isHorizontal } = this.lenis
 
-    let snaps = [...this.snaps.values()] as SnapItem[]
+    const snaps: SnapItem[] = [...this.snaps.values()]
 
-    this.elements.forEach(({ rect, align }) => {
-      let value: number | undefined
+    this.elements.forEach(({ rect, align, options }) => {
+      align.forEach((alignment) => {
+        let value: number | undefined
 
-      align.forEach((align) => {
-        if (align === 'start') {
+        if (alignment === 'start') {
           value = isHorizontal ? rect.left : rect.top
-        } else if (align === 'center') {
+        } else if (alignment === 'center') {
           value = isHorizontal
             ? rect.left + rect.width / 2 - this.viewport.width / 2
             : rect.top + rect.height / 2 - this.viewport.height / 2
-        } else if (align === 'end') {
+        } else if (alignment === 'end') {
           value = isHorizontal
             ? rect.left + rect.width - this.viewport.width
             : rect.top + rect.height - this.viewport.height
         }
 
         if (typeof value === 'number') {
-          snaps.push({ value: Math.ceil(value) })
+          snaps.push(
+            options.direction !== undefined
+              ? { value: Math.ceil(value), direction: options.direction }
+              : { value: Math.ceil(value) }
+          )
         }
       })
     })
 
-    snaps = snaps.sort((a, b) => Math.abs(a.value) - Math.abs(b.value))
+    snaps.sort((a, b) => Math.abs(a.value) - Math.abs(b.value))
 
     return snaps
   }
@@ -225,7 +251,7 @@ export class Snap {
       duration: this.options.duration,
       easing: this.options.easing,
       lerp: this.options.lerp,
-      lock: this.options.type === 'lock',
+      lock: this.isLocked,
       userData: { initiator: 'snap' },
       onStart: () => {
         this.options.onSnapStart?.({
@@ -243,27 +269,26 @@ export class Snap {
   }
 
   get distanceThreshold() {
-    let distanceThreshold = Number.POSITIVE_INFINITY
     if (this.options.type === 'mandatory') return Number.POSITIVE_INFINITY
 
     const { isHorizontal } = this.lenis
-
     const axis = isHorizontal ? 'width' : 'height'
 
     if (
       typeof this.options.distanceThreshold === 'string' &&
       this.options.distanceThreshold.endsWith('%')
     ) {
-      distanceThreshold =
+      return (
         (Number(this.options.distanceThreshold.replace('%', '')) / 100) *
         this.viewport[axis]
-    } else if (typeof this.options.distanceThreshold === 'number') {
-      distanceThreshold = this.options.distanceThreshold
-    } else {
-      distanceThreshold = this.viewport[axis]
+      )
     }
 
-    return distanceThreshold
+    if (typeof this.options.distanceThreshold === 'number') {
+      return this.options.distanceThreshold
+    }
+
+    return this.viewport[axis]
   }
 
   private onSnap = (e: VirtualScrollData) => {
@@ -271,58 +296,75 @@ export class Snap {
 
     if (e.event.type === 'touchmove') return
 
-    if (
-      this.options.type === 'lock' &&
-      this.lenis.userData?.initiator === 'snap'
-    )
-      return
+    if (this.isLocked && this.lenis.userData?.initiator === 'snap') return
 
-    let { scroll, isHorizontal } = this.lenis
+    const { isHorizontal } = this.lenis
     const delta = isHorizontal ? e.deltaX : e.deltaY
-    scroll = Math.ceil(this.lenis.scroll + delta)
+    const scroll = Math.ceil(this.lenis.scroll + delta)
 
     const snaps = this.computeSnaps()
 
     if (snaps.length === 0) return
 
+    const scrollDirection = Math.sign(delta) as 1 | -1 | 0
+    const isEligible = (item: SnapItem) =>
+      item.direction === undefined ||
+      (scrollDirection !== 0 && item.direction === scrollDirection)
+
+    const isDirectional =
+      this.options.type === 'lock' || this.options.mode === 'directional'
+
+    // `lock` and `directional` advance strictly past the current position.
+    // Closest modes include the snap point the page is currently on.
+    let prevSnapIndex = -1
+    for (let i = snaps.length - 1; i >= 0; i--) {
+      const item = snaps[i]!
+      if (
+        (isDirectional ? item.value < scroll : item.value <= scroll) &&
+        isEligible(item)
+      ) {
+        prevSnapIndex = i
+        break
+      }
+    }
+
+    let nextSnapIndex = -1
+    for (let i = 0; i < snaps.length; i++) {
+      const item = snaps[i]!
+      if (item.value > scroll && isEligible(item)) {
+        nextSnapIndex = i
+        break
+      }
+    }
+
     let snapIndex: number | undefined
 
-    const isLock = this.options.type === 'lock'
-
-    // `lock` goes to the snap point past the page. The others go to the closest
-    // one, so the snap point the page is on counts as the previous one.
-    const prevSnapIndex = snaps.findLastIndex(({ value }) =>
-      isLock ? value < scroll : value <= scroll
-    )
-    const nextSnapIndex = snaps.findIndex(({ value }) => value > scroll)
-
-    if (isLock) {
+    if (isDirectional) {
       if (delta > 0) {
         snapIndex = nextSnapIndex
       } else if (delta < 0) {
         snapIndex = prevSnapIndex
       }
     } else {
-      const prevSnap = snaps[prevSnapIndex]!
+      const prevSnap = prevSnapIndex !== -1 ? snaps[prevSnapIndex] : undefined
       const distanceToPrevSnap = prevSnap
         ? Math.abs(scroll - prevSnap.value)
         : Number.POSITIVE_INFINITY
 
-      const nextSnap = snaps[nextSnapIndex]!
+      const nextSnap = nextSnapIndex !== -1 ? snaps[nextSnapIndex] : undefined
       const distanceToNextSnap = nextSnap
         ? Math.abs(scroll - nextSnap.value)
         : Number.POSITIVE_INFINITY
+
       snapIndex =
         distanceToPrevSnap < distanceToNextSnap ? prevSnapIndex : nextSnapIndex
     }
 
-    if (snapIndex === undefined) return
-    if (snapIndex === -1) return
+    if (snapIndex === undefined || snapIndex === -1) return
 
     snapIndex = Math.max(0, Math.min(snapIndex, snaps.length - 1))
 
     const snap = snaps[snapIndex]!
-
     const distance = Math.abs(scroll - snap.value)
 
     // already on it: nothing to snap to, but next() and previous() start from it

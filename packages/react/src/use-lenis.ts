@@ -1,6 +1,6 @@
 import type Lenis from 'lenis'
 import type { ScrollCallback } from 'lenis'
-import { useContext, useEffect } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 
 import { LenisContext, rootLenisContextStore } from './provider'
 import { useStore } from './store'
@@ -8,6 +8,23 @@ import type { LenisContextValue } from './types'
 
 // Fall back to an empty object if both context and store are not available
 const fallbackContext: Partial<LenisContextValue> = {}
+
+interface Subscription {
+  lenis: Lenis
+  callback: ScrollCallback
+  addCallback: LenisContextValue['addCallback']
+  removeCallback: LenisContextValue['removeCallback']
+  priority: number
+  deps: unknown[]
+}
+
+function depsEqual(prev: unknown[], next: unknown[]): boolean {
+  if (prev.length !== next.length) return false
+  for (let i = 0; i < prev.length; i++) {
+    if (!Object.is(prev[i], next[i])) return false
+  }
+  return true
+}
 
 /**
  * Hook to access the Lenis instance and its methods
@@ -63,16 +80,55 @@ export function useLenis(
 
   const { lenis, addCallback, removeCallback } = currentContext
 
+  const subscriptionRef = useRef<Subscription | null>(null)
+
   useEffect(() => {
-    if (!(callback && addCallback && removeCallback && lenis)) return
+    const active = subscriptionRef.current
+    const canSubscribe = Boolean(
+      callback && addCallback && removeCallback && lenis
+    )
 
-    addCallback(callback, priority)
-    callback(lenis)
-
-    return () => {
-      removeCallback(callback)
+    if (
+      active &&
+      canSubscribe &&
+      active.lenis === lenis &&
+      active.addCallback === addCallback &&
+      active.removeCallback === removeCallback &&
+      active.priority === priority &&
+      Object.is(active.callback, callback) &&
+      depsEqual(active.deps, deps)
+    ) {
+      return
     }
-  }, [lenis, addCallback, removeCallback, priority, ...deps, callback])
+
+    if (active) {
+      active.removeCallback(active.callback)
+      subscriptionRef.current = null
+    }
+
+    if (callback && addCallback && removeCallback && lenis) {
+      addCallback(callback, priority)
+      callback(lenis)
+      subscriptionRef.current = {
+        lenis,
+        callback,
+        addCallback,
+        removeCallback,
+        priority,
+        deps: [...deps],
+      }
+    }
+  })
+
+  useEffect(() => {
+    return () => {
+      const active = subscriptionRef.current
+      if (active) {
+        active.removeCallback(active.callback)
+        subscriptionRef.current = null
+      }
+    }
+  }, [])
 
   return lenis
 }

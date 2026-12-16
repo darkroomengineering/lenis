@@ -38,6 +38,8 @@
     "dev:nuxt": "bun --filter playground-nuxt dev",
     "check": "vp check",
     "test": "vp test run",
+    "site:build": "bun ./site/build.ts",
+    "site:dev": "bun ./site/dev.ts",
     "readme": "node ./scripts/update-readme.js",
     "version:dev": "npm version prerelease --preid dev --force --no-git-tag-version",
     "version:patch": "npm version patch --force --no-git-tag-version",
@@ -96,6 +98,10 @@
     "./snap": {
       "types": "./dist/lenis-snap.d.ts",
       "default": "./dist/lenis-snap.mjs"
+    },
+    "./sync": {
+      "types": "./dist/lenis-sync.d.ts",
+      "default": "./dist/lenis-sync.mjs"
     },
     "./vue": {
       "types": "./dist/lenis-vue.d.ts",

@@ -79,6 +79,14 @@ export default defineConfig({
       deps: { neverBundle: ['lenis'] },
     },
 
+    // Sync ESM
+    {
+      ...shared,
+      entry: { 'lenis-sync': 'packages/core/sync.ts' },
+      dts: true,
+      clean: false,
+    },
+
     // React ESM
     {
       ...shared,

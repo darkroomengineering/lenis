@@ -1,10 +1,15 @@
 import type { EasingFunction } from 'lenis'
 
+export type SnapDirection = 1 | -1
+
 export type SnapItem = {
   value: number
+  direction?: SnapDirection
 }
 
 export type OnSnapCallback = (item: SnapItem & { index?: number }) => void
+
+export type SnapMode = 'closest' | 'directional'
 
 export type SnapOptions = {
   /**
@@ -12,6 +17,18 @@ export type SnapOptions = {
    * @default 'proximity'
    */
   type?: 'mandatory' | 'proximity' | 'lock'
+  /**
+   * How the target snap point is selected on scroll.
+   * - `'closest'`: snaps to the nearest eligible point
+   * - `'directional'`: snaps to the next/previous eligible point in the scroll direction
+   * @default 'closest'
+   */
+  mode?: SnapMode
+  /**
+   * Lock scrolling during the snap animation (equivalent to `type: 'lock'` lock behavior)
+   * @default false
+   */
+  lock?: boolean
   /**
    * @description Linear interpolation (lerp) intensity (between 0 and 1)
    */
