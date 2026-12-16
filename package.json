@@ -1,6 +1,6 @@
 {
   "name": "lenis",
-  "version": "2.0.0-dev.8",
+  "version": "2.0.0-dev.9",
   "description": "How smooth scroll should be",
   "type": "module",
   "sideEffects": false,
