@@ -11,16 +11,10 @@ export function debounce<Args extends unknown[]>(
 
   const debounced = function <T>(this: T, ...args: Args) {
     clearTimeout(timer)
-    timer = setTimeout(() => {
-      timer = undefined
-      callback.apply(this, args)
-    }, delay)
+    timer = setTimeout(() => callback.apply(this, args), delay)
   } as DebouncedFunction<Args>
 
-  debounced.cancel = () => {
-    clearTimeout(timer)
-    timer = undefined
-  }
+  debounced.cancel = () => clearTimeout(timer)
 
   return debounced
 }

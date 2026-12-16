@@ -3,24 +3,11 @@ import type { VirtualScrollCallback } from './types'
 
 const LINE_HEIGHT = 100 / 6
 
-function getDeltaMultiplier(deltaMode: number, size: number): number {
-  if (deltaMode === 1) return LINE_HEIGHT
-  if (deltaMode === 2) return size
-  return 1
-}
-
-function getTouchCoordinates(event: TouchEvent): {
-  clientX: number
-  clientY: number
-} {
-  const touch = event.targetTouches?.[0]
-  if (touch) return touch
-
-  if ('clientX' in event && 'clientY' in event) {
-    return event as unknown as { clientX: number; clientY: number }
-  }
-
-  return { clientX: 0, clientY: 0 }
+function getTouch(event: TouchEvent) {
+  return (
+    event.targetTouches?.[0] ??
+    (event as unknown as Partial<Pick<Touch, 'clientX' | 'clientY'>>)
+  )
 }
 
 export class VirtualScroll {
@@ -40,7 +27,7 @@ export class VirtualScroll {
   private readonly abortController = new AbortController()
 
   constructor(
-    private element: HTMLElement,
+    element: HTMLElement,
     private options = { wheelMultiplier: 1, touchMultiplier: 1 }
   ) {
     const { signal } = this.abortController
@@ -52,49 +39,30 @@ export class VirtualScroll {
     window.addEventListener('resize', this.onWindowResize, { signal })
     this.onWindowResize()
 
-    this.element.addEventListener('wheel', this.onWheel, listenerOptions)
-    this.element.addEventListener(
-      'touchstart',
-      this.onTouchStart,
-      listenerOptions
-    )
-    this.element.addEventListener(
-      'touchmove',
-      this.onTouchMove,
-      listenerOptions
-    )
-    this.element.addEventListener('touchend', this.onTouchEnd, listenerOptions)
+    element.addEventListener('wheel', this.onWheel, listenerOptions)
+    element.addEventListener('touchstart', this.onTouchStart, listenerOptions)
+    element.addEventListener('touchmove', this.onTouchMove, listenerOptions)
+    element.addEventListener('touchend', this.onTouchEnd, listenerOptions)
   }
 
-  /**
-   * Add an event listener for the given event and callback
-   *
-   * @param event Event name
-   * @param callback Callback function
-   */
+  // Add an event listener for the given event and callback
   on(event: string, callback: VirtualScrollCallback) {
     return this.emitter.on(event, callback as (...args: unknown[]) => void)
   }
 
-  /** Remove all event listeners and clean up */
+  // Remove all event listeners and clean up
   destroy() {
     this.emitter.destroy()
     this.abortController.abort()
   }
 
-  /**
-   * Event handler for 'touchstart' event
-   *
-   * @param event Touch event
-   */
   onTouchStart = (event: TouchEvent) => {
-    const { clientX, clientY } = getTouchCoordinates(event)
+    const { clientX = 0, clientY = 0 } = getTouch(event)
+    const { touchStart, lastDelta } = this
 
-    this.touchStart.x = clientX
-    this.touchStart.y = clientY
-
-    this.lastDelta.x = 0
-    this.lastDelta.y = 0
+    touchStart.x = clientX
+    touchStart.y = clientY
+    lastDelta.x = lastDelta.y = 0
 
     this.emitter.emit('scroll', {
       deltaX: 0,
@@ -103,18 +71,18 @@ export class VirtualScroll {
     })
   }
 
-  /** Event handler for 'touchmove' event */
   onTouchMove = (event: TouchEvent) => {
-    const { clientX, clientY } = getTouchCoordinates(event)
+    const { clientX = 0, clientY = 0 } = getTouch(event)
+    const { touchStart, lastDelta } = this
+    const { touchMultiplier } = this.options
 
-    const deltaX = -(clientX - this.touchStart.x) * this.options.touchMultiplier
-    const deltaY = -(clientY - this.touchStart.y) * this.options.touchMultiplier
+    const deltaX = -(clientX - touchStart.x) * touchMultiplier
+    const deltaY = -(clientY - touchStart.y) * touchMultiplier
 
-    this.touchStart.x = clientX
-    this.touchStart.y = clientY
-
-    this.lastDelta.x = deltaX
-    this.lastDelta.y = deltaY
+    touchStart.x = clientX
+    touchStart.y = clientY
+    lastDelta.x = deltaX
+    lastDelta.y = deltaY
 
     this.emitter.emit('scroll', {
       deltaX,
@@ -131,7 +99,6 @@ export class VirtualScroll {
     })
   }
 
-  /** Event handler for 'wheel' event */
   onWheel = (event: WheelEvent) => {
     // deltaMode has to be read before the deltas. Firefox reports a mouse
     // wheel in lines, but an event whose deltas are read first answers in
@@ -141,11 +108,17 @@ export class VirtualScroll {
     const { deltaMode } = event
     let { deltaX, deltaY } = event
 
-    const multiplierX = getDeltaMultiplier(deltaMode, this.window.width)
-    const multiplierY = getDeltaMultiplier(deltaMode, this.window.height)
+    if (deltaMode === 1) {
+      deltaX *= LINE_HEIGHT
+      deltaY *= LINE_HEIGHT
+    } else if (deltaMode === 2) {
+      deltaX *= this.window.width
+      deltaY *= this.window.height
+    }
 
-    deltaX *= multiplierX * this.options.wheelMultiplier
-    deltaY *= multiplierY * this.options.wheelMultiplier
+    const { wheelMultiplier } = this.options
+    deltaX *= wheelMultiplier
+    deltaY *= wheelMultiplier
 
     this.emitter.emit('scroll', { deltaX, deltaY, event })
   }

@@ -1,49 +1,26 @@
-export interface ResolveScrollTargetParams {
-  target: number | string | Element
-  offset: number
-  limit: number
-  animatedScroll: number
-  isHorizontal: boolean
-  isWindowWrapper: boolean
+const START_TARGETS = ['top', 'left', 'start', '#']
+const END_TARGETS = ['bottom', 'right', 'end']
+
+// Resolve a scrollTo target (number, keyword, `#id`, CSS selector, or Element)
+// into a numeric scroll coordinate, accounting for nested wrapper offsets and
+// CSS `scroll-margin` / `scroll-padding`.
+export function resolveScrollTarget(
+  target: number | string | Element,
+  offset: number,
+  limit: number,
+  animatedScroll: number,
+  isHorizontal: boolean,
+  isWindowWrapper: boolean,
   rootElement: HTMLElement
-}
-
-/**
- * Resolve a scrollTo target (number, keyword, `#id`, CSS selector, or Element)
- * into a numeric scroll coordinate, accounting for nested wrapper offsets and
- * CSS `scroll-margin` / `scroll-padding`.
- */
-export function resolveScrollTarget({
-  target,
-  offset,
-  limit,
-  animatedScroll,
-  isHorizontal,
-  isWindowWrapper,
-  rootElement,
-}: ResolveScrollTargetParams): number | undefined {
-  if (typeof target === 'number') {
-    return target + offset
-  }
-
-  if (typeof target === 'string') {
-    if (
-      target === 'top' ||
-      target === 'left' ||
-      target === 'start' ||
-      target === '#'
-    ) {
-      return offset
-    }
-
-    if (target === 'bottom' || target === 'right' || target === 'end') {
-      return limit + offset
-    }
-  }
+): number | undefined {
+  if (typeof target === 'number') return target + offset
 
   let node: Element | null = null
 
   if (typeof target === 'string') {
+    if (START_TARGETS.includes(target)) return offset
+    if (END_TARGETS.includes(target)) return limit + offset
+
     // getElementById accepts any valid HTML id (e.g. `#footnote-†`),
     // querySelector would reject it as an invalid CSS selector
     node = target.startsWith('#')
@@ -51,46 +28,40 @@ export function resolveScrollTarget({
       : document.querySelector(target)
 
     if (!node) {
-      if (target === '#top') {
-        return offset
-      }
+      if (target === '#top') return offset
       console.warn('Lenis: Target not found', target)
-      return undefined
+      return
     }
   } else if (target instanceof Element) {
     node = target
   }
 
-  if (!node) return undefined
+  if (!node) return
 
-  let adjustedOffset = offset
   if (!isWindowWrapper) {
-    // nested scroll offset correction
     const wrapperRect = rootElement.getBoundingClientRect()
-    adjustedOffset -= isHorizontal ? wrapperRect.left : wrapperRect.top
+    offset -= isHorizontal ? wrapperRect.left : wrapperRect.top
   }
 
   const rect = node.getBoundingClientRect()
-
-  // Account for scroll-margin CSS property on the target element
-  const targetStyle = getComputedStyle(node)
-  const scrollMargin = Number.parseFloat(
-    isHorizontal ? targetStyle.scrollMarginLeft : targetStyle.scrollMarginTop
-  )
-
-  // Account for scroll-padding CSS property on the scroll container
-  const containerStyle = getComputedStyle(rootElement)
-  const scrollPadding = Number.parseFloat(
-    isHorizontal
-      ? containerStyle.scrollPaddingLeft
-      : containerStyle.scrollPaddingTop
-  )
+  const scrollMargin =
+    Number.parseFloat(
+      getComputedStyle(node)[
+        isHorizontal ? 'scrollMarginLeft' : 'scrollMarginTop'
+      ]
+    ) || 0
+  const scrollPadding =
+    Number.parseFloat(
+      getComputedStyle(rootElement)[
+        isHorizontal ? 'scrollPaddingLeft' : 'scrollPaddingTop'
+      ]
+    ) || 0
 
   return (
     (isHorizontal ? rect.left : rect.top) +
     animatedScroll -
-    (Number.isNaN(scrollMargin) ? 0 : scrollMargin) -
-    (Number.isNaN(scrollPadding) ? 0 : scrollPadding) +
-    adjustedOffset
+    scrollMargin -
+    scrollPadding +
+    offset
   )
 }

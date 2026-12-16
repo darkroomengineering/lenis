@@ -38,6 +38,14 @@ type LenisScrollEvent = (WheelEvent | TouchEvent) & {
 
 const defaultEasing = (t: number) => Math.min(1, 1.001 - 2 ** (-10 * t))
 
+const MODIFIER_CLASSES = [
+  'lenis-autoToggle',
+  'lenis-stopped',
+  'lenis-locked',
+  'lenis-scrolling',
+  'lenis-smooth',
+] as const
+
 // Every live instance keyed by its root element: the lookup behind `Lenis.get`
 // and the guard that keeps `allowNestedScroll: 'smooth'` from adopting an
 // element twice (or one that already has a manual instance).
@@ -49,7 +57,7 @@ export class Lenis {
   private _isLocked = false // same as isStopped but enabled/disabled when scroll reaches target
   private _isManuallyLocked = false // between lock() and unlock()
   private _preventNextNativeScrollEvent = false
-  private _resetVelocityTimeout: ReturnType<typeof setTimeout> | null = null
+  private _resetVelocityTimeout?: ReturnType<typeof setTimeout>
   private _rafId: number | null = null
   private _isDraggingSelection = false // true while a touch is dragging an iOS selection handle
   // Instances adopted via `allowNestedScroll: 'smooth'`, advanced by this instance's raf
@@ -237,24 +245,19 @@ export class Lenis {
     // Add event listeners with shared AbortSignal for atomic cleanup
     const { signal } = this.abortController
 
-    this.options.wrapper.addEventListener('scroll', this.onNativeScroll, {
-      signal,
-    })
-
-    this.options.wrapper.addEventListener('scrollend', this.onScrollEnd, {
+    wrapper.addEventListener('scroll', this.onNativeScroll, { signal })
+    wrapper.addEventListener('scrollend', this.onScrollEnd, {
       capture: true,
       signal,
     })
 
-    if (this.options.anchors || this.options.stopInertiaOnNavigate) {
-      this.options.wrapper.addEventListener(
-        'click',
-        this.onClick as EventListener,
-        { signal }
-      )
+    if (anchors || stopInertiaOnNavigate) {
+      wrapper.addEventListener('click', this.onClick as EventListener, {
+        signal,
+      })
     }
 
-    this.options.wrapper.addEventListener(
+    wrapper.addEventListener(
       'pointerdown',
       this.onPointerDown as EventListener,
       { signal }
@@ -267,7 +270,7 @@ export class Lenis {
     })
     this.virtualScroll.on('scroll', this.onVirtualScroll)
 
-    if (this.options.autoToggle) {
+    if (autoToggle) {
       this.checkOverflow()
       this.rootElement.addEventListener('transitionend', this.onTransitionEnd, {
         signal,
@@ -292,16 +295,10 @@ export class Lenis {
     }
 
     this.emitter.destroy()
-
-    if (this._resetVelocityTimeout !== null) {
-      clearTimeout(this._resetVelocityTimeout)
-      this._resetVelocityTimeout = null
-    }
-
+    clearTimeout(this._resetVelocityTimeout)
     this.abortController.abort()
     this.virtualScroll.destroy()
     this.dimensions.destroy()
-
     this.cleanUpClassName()
 
     if (this._rafId !== null) {
@@ -344,9 +341,10 @@ export class Lenis {
   }
 
   private dispatchScrollendEvent = () => {
-    this.options.wrapper.dispatchEvent(
+    const { wrapper } = this.options
+    wrapper.dispatchEvent(
       new CustomEvent('scrollend', {
-        bubbles: this.options.wrapper === window,
+        bubbles: wrapper === window,
         detail: {
           lenisScrollEnd: true,
         },
@@ -361,11 +359,7 @@ export class Lenis {
 
   private checkOverflow() {
     const { overflow } = this
-    if (overflow === 'hidden' || overflow === 'clip') {
-      this.internalStop()
-    } else {
-      this.internalStart()
-    }
+    this.setStopped(overflow === 'hidden' || overflow === 'clip')
   }
 
   private onTransitionEnd = (event: TransitionEvent) => {
@@ -379,26 +373,23 @@ export class Lenis {
 
   private setScroll(scroll: number) {
     // behavior: 'instant' bypasses the scroll-behavior CSS property
-    if (this.isHorizontal) {
-      this.options.wrapper.scrollTo({ left: scroll, behavior: 'instant' })
-    } else {
-      this.options.wrapper.scrollTo({ top: scroll, behavior: 'instant' })
-    }
+    this.options.wrapper.scrollTo({
+      [this.isHorizontal ? 'left' : 'top']: scroll,
+      behavior: 'instant',
+    })
   }
 
   private onClick = (event: PointerEvent | MouseEvent) => {
-    const action = resolveLinkClick(event, {
-      anchors: Boolean(this.options.anchors),
-      stopInertiaOnNavigate: this.options.stopInertiaOnNavigate,
-    })
+    const { anchors, stopInertiaOnNavigate } = this.options
+    const result = resolveLinkClick(
+      event,
+      Boolean(anchors),
+      stopInertiaOnNavigate
+    )
 
-    if (action.type === 'anchor') {
-      const options =
-        typeof this.options.anchors === 'object' && this.options.anchors
-          ? this.options.anchors
-          : undefined
-      this.scrollTo(action.target, options)
-    } else if (action.type === 'navigate') {
+    if (typeof result === 'string') {
+      this.scrollTo(result, typeof anchors === 'object' ? anchors : undefined)
+    } else if (result) {
       this.internalReset()
     }
   }
@@ -410,9 +401,10 @@ export class Lenis {
   }
 
   private onVirtualScroll = (data: VirtualScrollData) => {
+    const { options } = this
     if (
-      typeof this.options.virtualScroll === 'function' &&
-      this.options.virtualScroll(data) === false
+      typeof options.virtualScroll === 'function' &&
+      options.virtualScroll(data) === false
     ) {
       return
     }
@@ -423,60 +415,55 @@ export class Lenis {
     this.emitter.emit('virtual-scroll', { deltaX, deltaY, event })
 
     // keep zoom feature
-    if (event.ctrlKey) return
-    if (scrollEvent.lenisStopPropagation) return
+    if (event.ctrlKey || scrollEvent.lenisStopPropagation) return
 
-    const isTouch = event.type.includes('touch')
-    const isWheel = event.type.includes('wheel')
+    const { type, cancelable } = event
+    const isTouch = type.includes('touch')
+    const isWheel = type.includes('wheel')
 
     // If the touch grabbed an iOS text-selection handle, let the OS adjust the
     // selection instead of scrolling. Latched on touchstart, held until touchend.
     if (isTouch && this.isIos) {
-      if (event.type === 'touchstart') {
+      if (type === 'touchstart') {
         this._isDraggingSelection = isTouchOnSelectionHandle(
           event as TouchEvent
         )
       }
       if (this._isDraggingSelection) {
-        if (event.type === 'touchend') this._isDraggingSelection = false
+        if (type === 'touchend') this._isDraggingSelection = false
         return
       }
     }
 
-    this.isTouching = event.type === 'touchstart' || event.type === 'touchmove'
+    this.isTouching = type === 'touchstart' || type === 'touchmove'
 
     const isClickOrTap = deltaX === 0 && deltaY === 0
 
-    const isTapToStop =
-      this.options.syncTouch &&
+    if (
+      options.syncTouch &&
       isTouch &&
-      event.type === 'touchstart' &&
+      type === 'touchstart' &&
       isClickOrTap &&
       !this.isStopped &&
       !this.isLocked
-
-    if (isTapToStop) {
+    ) {
       this.internalReset()
       return
     }
 
+    if (isClickOrTap) return
+
     // most likely a touchpad gesture, this keeps prev/next page navigation working
     const isUnknownGesture =
-      (this.options.gestureOrientation === 'vertical' && deltaY === 0) ||
-      (this.options.gestureOrientation === 'horizontal' && deltaX === 0)
+      (options.gestureOrientation === 'vertical' && deltaY === 0) ||
+      (options.gestureOrientation === 'horizontal' && deltaX === 0)
 
-    const isSmoothNested = this.options.allowNestedScroll === 'smooth'
-
-    if (isClickOrTap) {
-      return
-    }
+    const isSmoothNested = options.allowNestedScroll === 'smooth'
 
     // With `allowNestedScroll: 'smooth'` an off-axis gesture (e.g. a horizontal
     // swipe on a vertical page) can be aimed at a nested scroller, so it has to
     // reach the adoption logic below. It returns either way.
-    if (isUnknownGesture && !isSmoothNested) {
-      return
-    }
+    if (isUnknownGesture && !isSmoothNested) return
 
     const gestureOrientation =
       Math.abs(deltaX) >= Math.abs(deltaY) ? 'horizontal' : 'vertical'
@@ -491,30 +478,23 @@ export class Lenis {
     }
 
     // catch if scrolling on nested scroll elements
-    let composedPath = event.composedPath()
-    composedPath = composedPath.slice(0, composedPath.indexOf(this.rootElement)) // remove parent elements
+    const path = event.composedPath()
+    const composedPath = path.slice(0, path.indexOf(this.rootElement)) // remove parent elements
 
-    const prevent = this.options.prevent
+    const { prevent } = options
 
     const isPrevented = (node: HTMLElement) =>
       (typeof prevent === 'function' && prevent(node)) ||
-      node.hasAttribute?.('data-lenis-prevent') ||
-      (gestureOrientation === 'vertical' &&
-        node.hasAttribute?.('data-lenis-prevent-vertical')) ||
-      (gestureOrientation === 'horizontal' &&
-        node.hasAttribute?.('data-lenis-prevent-horizontal')) ||
-      (isTouch && node.hasAttribute?.('data-lenis-prevent-touch')) ||
-      (isWheel && node.hasAttribute?.('data-lenis-prevent-wheel'))
+      node.hasAttribute('data-lenis-prevent') ||
+      node.hasAttribute(`data-lenis-prevent-${gestureOrientation}`) ||
+      (isTouch && node.hasAttribute('data-lenis-prevent-touch')) ||
+      (isWheel && node.hasAttribute('data-lenis-prevent-wheel'))
 
     const nestedNode = composedPath.find(
       (node) =>
         node instanceof HTMLElement &&
         (isPrevented(node) ||
-          (this.options.allowNestedScroll &&
-            hasNestedScroll(node, {
-              deltaX,
-              deltaY,
-            })))
+          (options.allowNestedScroll && hasNestedScroll(node, deltaX, deltaY)))
     ) as HTMLElement | undefined
 
     if (nestedNode) {
@@ -524,39 +504,33 @@ export class Lenis {
       // event with `lenisStopPropagation`.
       if (
         isSmoothNested &&
-        ((isWheel && this.options.smoothWheel) ||
-          (isTouch && this.options.syncTouch)) &&
+        ((isWheel && options.smoothWheel) || (isTouch && options.syncTouch)) &&
         // a prevented node (the scroller itself or any ancestor up to this
         // instance's root) keeps native scroll
         !composedPath
           .slice(composedPath.indexOf(nestedNode))
           .some((node) => node instanceof HTMLElement && isPrevented(node)) &&
-        isNestedAdoptable(nestedNode, instancesRegistry.has(nestedNode))
+        !instancesRegistry.has(nestedNode) &&
+        isNestedAdoptable(nestedNode)
       ) {
         this.adoptNestedScroller(nestedNode, data)
       }
       return
     }
 
-    if (isUnknownGesture) {
-      return
-    }
+    if (isUnknownGesture) return
 
     const isSmooth =
-      (this.options.syncTouch && isTouch) ||
-      (this.options.smoothWheel && isWheel)
+      (options.syncTouch && isTouch) || (options.smoothWheel && isWheel)
 
     // A native touch pan that is already under way can't be stopped: its
     // touchmove events are not cancelable, and on iOS the page follows the
     // finger whatever is written to it. The lock yields to it instead of
     // animating against the finger (#315)
-    const isNativePan =
-      !isSmooth && event.type === 'touchmove' && !event.cancelable
+    const isNativePan = !isSmooth && type === 'touchmove' && !cancelable
 
     if (this.isStopped || (this.isLocked && !isNativePan)) {
-      if (event.cancelable) {
-        event.preventDefault()
-      }
+      if (cancelable) event.preventDefault()
       return
     }
 
@@ -573,53 +547,53 @@ export class Lenis {
     }
 
     let delta = deltaY
-    if (this.options.gestureOrientation === 'both') {
+    if (options.gestureOrientation === 'both') {
       delta = Math.abs(deltaY) > Math.abs(deltaX) ? deltaY : deltaX
-    } else if (this.options.gestureOrientation === 'horizontal') {
+    } else if (options.gestureOrientation === 'horizontal') {
       delta = deltaX
     }
 
+    const { animatedScroll, limit } = this
+    const edgeDelta = this._adopter ? delta : deltaY
     if (
-      !this.options.overscroll ||
-      this.options.infinite ||
-      (this.options.wrapper !== window &&
-        this.limit > 0 &&
-        ((this.animatedScroll > 0 && this.animatedScroll < this.limit) ||
+      !options.overscroll ||
+      options.infinite ||
+      (options.wrapper !== window &&
+        limit > 0 &&
+        ((animatedScroll > 0 && animatedScroll < limit) ||
           // adopted instances can be horizontal, so they compare their own
           // axis; others keep comparing deltaY as they always have
-          (this.animatedScroll === 0 && (this._adopter ? delta : deltaY) > 0) ||
-          (this.animatedScroll === this.limit &&
-            (this._adopter ? delta : deltaY) < 0)))
+          (animatedScroll === 0 && edgeDelta > 0) ||
+          (animatedScroll === limit && edgeDelta < 0)))
     ) {
       scrollEvent.lenisStopPropagation = true
     }
 
-    if (event.cancelable) {
-      event.preventDefault()
-    }
+    if (cancelable) event.preventDefault()
 
-    const isSyncTouch = isTouch && this.options.syncTouch
-    const isTouchEnd = isTouch && event.type === 'touchend'
-    const hasTouchInertia = isTouchEnd
+    const isSyncTouch = isTouch && options.syncTouch
+    const hasTouchInertia = isTouch && type === 'touchend'
 
     if (hasTouchInertia) {
       delta =
         Math.sign(delta) *
-        Math.abs(this.velocity) ** this.options.touchInertiaExponent
+        Math.abs(this.velocity) ** options.touchInertiaExponent
     }
 
-    this.scrollTo(this.targetScroll + delta, {
-      programmatic: false,
-      ...(isSyncTouch
+    this.scrollTo(
+      this.targetScroll + delta,
+      isSyncTouch
         ? {
-            lerp: hasTouchInertia ? this.options.syncTouchLerp : 1,
+            programmatic: false,
+            lerp: hasTouchInertia ? options.syncTouchLerp : 1,
           }
         : {
-            lerp: this.options.lerp,
-            duration: this.options.duration,
-            easing: this.options.easing,
-          }),
-    })
+            programmatic: false,
+            lerp: options.lerp,
+            duration: options.duration,
+            easing: options.easing,
+          }
+    )
   }
 
   /**
@@ -637,10 +611,7 @@ export class Lenis {
   }
 
   private onNativeScroll = () => {
-    if (this._resetVelocityTimeout !== null) {
-      clearTimeout(this._resetVelocityTimeout)
-      this._resetVelocityTimeout = null
-    }
+    clearTimeout(this._resetVelocityTimeout)
 
     if (this._preventNextNativeScrollEvent) {
       this._preventNextNativeScrollEvent = false
@@ -652,9 +623,7 @@ export class Lenis {
       this.animatedScroll = this.targetScroll = this.actualScroll
       this.lastVelocity = this.velocity
       this.velocity = this.animatedScroll - lastScroll
-      this.direction = Math.sign(
-        this.animatedScroll - lastScroll
-      ) as Lenis['direction']
+      this.direction = Math.sign(this.velocity) as Lenis['direction']
 
       if (!this.isStopped) {
         this.isScrolling = 'native'
@@ -668,18 +637,11 @@ export class Lenis {
     }
   }
 
-  /**
-   * End a native scroll 400ms after the last native scroll event or
-   * non-smoothed gesture
-   */
+  // End a native scroll 400ms after the last native scroll event or non-smoothed gesture
   private settleNativeScrollLater() {
-    if (this._resetVelocityTimeout !== null) {
-      clearTimeout(this._resetVelocityTimeout)
-    }
+    clearTimeout(this._resetVelocityTimeout)
 
     this._resetVelocityTimeout = setTimeout(() => {
-      this._resetVelocityTimeout = null
-
       // a smooth scroll started since then, and its completion ends it
       if (this.isScrolling === 'smooth') return
       // nothing to end: no emit, as before when the page did not move
@@ -722,15 +684,7 @@ export class Lenis {
       return
     }
 
-    this.internalStart()
-  }
-
-  private internalStart() {
-    if (!this.isStopped) return
-
-    this.internalReset()
-    this.isStopped = false
-    this.emit()
+    this.setStopped(false)
   }
 
   /**
@@ -744,14 +698,14 @@ export class Lenis {
       return
     }
 
-    this.internalStop()
+    this.setStopped(true)
   }
 
-  private internalStop() {
-    if (this.isStopped) return
+  private setStopped(value: boolean) {
+    if (this.isStopped === value) return
 
     this.internalReset()
-    this.isStopped = true
+    this.isStopped = value
     this.emit()
   }
 
@@ -808,7 +762,7 @@ export class Lenis {
     }
   }
 
-  /** Whether this instance or one it adopted has an animation running */
+  // Whether this instance or one it adopted has an animation running
   private get isAnimating(): boolean {
     if (this.animate.isRunning) return true
     for (const child of this.nestedInstances) {
@@ -817,7 +771,7 @@ export class Lenis {
     return false
   }
 
-  /** Start the `autoRaf` loop if it is idle */
+  // Start the `autoRaf` loop if it is idle
   private startRaf(): void {
     // an adopted instance runs on its adopter's loop
     if (this._adopter) return this._adopter.startRaf()
@@ -882,32 +836,33 @@ export class Lenis {
     // a locked scrollTo ignores the next ones, `lock()` only blocks gestures
     if ((this.isStopped || this._isLocked) && !force) return
 
-    let target = resolveScrollTarget({
-      target: _target,
+    const { options, limit } = this
+    let target = resolveScrollTarget(
+      _target,
       offset,
-      limit: this.limit,
-      animatedScroll: this.animatedScroll,
-      isHorizontal: this.isHorizontal,
-      isWindowWrapper: this.options.wrapper === window,
-      rootElement: this.rootElement,
-    })
+      limit,
+      this.animatedScroll,
+      this.isHorizontal,
+      options.wrapper === window,
+      this.rootElement
+    )
 
     if (target === undefined) return
 
-    if (this.options.infinite) {
+    if (options.infinite) {
       if (programmatic) {
         this.targetScroll = this.animatedScroll = this.scroll
 
         const distance = target - this.animatedScroll
 
-        if (distance > this.limit / 2) {
-          target -= this.limit
-        } else if (distance < -this.limit / 2) {
-          target += this.limit
+        if (distance > limit / 2) {
+          target -= limit
+        } else if (distance < -limit / 2) {
+          target += limit
         }
       }
     } else {
-      target = clamp(0, target, this.limit)
+      target = clamp(0, target, limit)
     }
 
     if (target === this.targetScroll) {
@@ -918,18 +873,19 @@ export class Lenis {
 
     this.userData = userData ?? {}
 
-    if (immediate) {
-      this.animatedScroll = this.targetScroll = target
-      this.setScroll(this.scroll)
+    const complete = () => {
       this.internalReset()
       this.preventNextNativeScrollEvent()
       this.emit()
       onComplete?.(this)
       this.userData = {}
+      requestAnimationFrame(this.dispatchScrollendEvent)
+    }
 
-      requestAnimationFrame(() => {
-        this.dispatchScrollendEvent()
-      })
+    if (immediate) {
+      this.animatedScroll = this.targetScroll = target
+      this.setScroll(this.scroll)
+      complete()
       return
     }
 
@@ -970,20 +926,10 @@ export class Lenis {
           this.targetScroll = value
         }
 
-        if (!completed) this.emit()
-
         if (completed) {
-          this.internalReset()
+          complete()
+        } else {
           this.emit()
-          onComplete?.(this)
-          this.userData = {}
-
-          requestAnimationFrame(() => {
-            this.dispatchScrollendEvent()
-          })
-
-          // avoid emitting event twice
-          this.preventNextNativeScrollEvent()
         }
       },
     })
@@ -999,10 +945,8 @@ export class Lenis {
     })
   }
 
-  /**
-   * Destroy adopted instances whose element left the DOM. `destroy` cascades,
-   * so the adopted instances of an unmounted subtree go with it.
-   */
+  // Destroy adopted instances whose element left the DOM. `destroy` cascades,
+  // so the adopted instances of an unmounted subtree go with it.
   private sweepNestedInstances() {
     for (const child of this.nestedInstances) {
       if (!child.rootElement.isConnected) {
@@ -1012,12 +956,10 @@ export class Lenis {
     }
   }
 
-  /**
-   * `allowNestedScroll: 'smooth'`: mount a Lenis instance on the nested scroller
-   * the user just scrolled, with this instance's config (including
-   * `allowNestedScroll`, so it recurses), and hand it the in-flight gesture.
-   * The child is advanced by this instance's raf and destroyed with it.
-   */
+  // `allowNestedScroll: 'smooth'`: mount a Lenis instance on the nested scroller
+  // the user just scrolled, with this instance's config (including
+  // `allowNestedScroll`, so it recurses), and hand it the in-flight gesture.
+  // The child is advanced by this instance's raf and destroyed with it.
   private adoptNestedScroller(element: HTMLElement, data: VirtualScrollData) {
     // orientation comes from the element's scrollable axis, not the parent.
     // An element scrollable both ways is smoothed vertically; its horizontal
@@ -1029,26 +971,13 @@ export class Lenis {
     const isPageHorizontal = window.lenis?.horizontal
 
     const child = new Lenis({
+      ...this.options,
       wrapper: element,
       content: element.firstElementChild ?? element,
       eventsTarget: element,
       orientation,
       gestureOrientation: orientation,
-      smoothWheel: this.options.smoothWheel,
-      syncTouch: this.options.syncTouch,
-      syncTouchLerp: this.options.syncTouchLerp,
-      touchInertiaExponent: this.options.touchInertiaExponent,
-      duration: this.options.duration,
-      easing: this.options.easing,
-      lerp: this.options.lerp,
-      touchMultiplier: this.options.touchMultiplier,
-      wheelMultiplier: this.options.wheelMultiplier,
-      autoResize: this.options.autoResize,
-      prevent: this.options.prevent,
-      overscroll: this.options.overscroll,
-      allowNestedScroll: this.options.allowNestedScroll,
-      naiveDimensions: this.options.naiveDimensions,
-      respectReducedMotion: this.options.respectReducedMotion,
+      virtualScroll: undefined,
       // page-level concerns stay on the instance the user created
       infinite: false,
       anchors: false,
@@ -1067,10 +996,11 @@ export class Lenis {
     // position so its next touchmove delta is continuous (it never saw the
     // touchstart).
     if (data.event.type.includes('touch')) {
-      child.virtualScroll.touchStart.x = this.virtualScroll.touchStart.x
-      child.virtualScroll.touchStart.y = this.virtualScroll.touchStart.y
-      child.virtualScroll.lastDelta.x = this.virtualScroll.lastDelta.x
-      child.virtualScroll.lastDelta.y = this.virtualScroll.lastDelta.y
+      Object.assign(
+        child.virtualScroll.touchStart,
+        this.virtualScroll.touchStart
+      )
+      Object.assign(child.virtualScroll.lastDelta, this.virtualScroll.lastDelta)
     }
 
     child.onVirtualScroll(data)
@@ -1092,10 +1022,10 @@ export class Lenis {
    */
   get limit() {
     if (this.options.naiveDimensions) {
-      if (this.isHorizontal) {
-        return this.rootElement.scrollWidth - this.rootElement.clientWidth
-      }
-      return this.rootElement.scrollHeight - this.rootElement.clientHeight
+      const root = this.rootElement
+      return this.isHorizontal
+        ? root.scrollWidth - root.clientWidth
+        : root.scrollHeight - root.clientHeight
     }
     return this.dimensions.limit[this.isHorizontal ? 'x' : 'y']
   }
@@ -1195,37 +1125,38 @@ export class Lenis {
     )
   }
 
+  private get classStates() {
+    return [
+      this.options.autoToggle,
+      this.isStopped,
+      this.isLocked,
+      Boolean(this.isScrolling),
+      this.isScrolling === 'smooth',
+    ]
+  }
+
   /**
    * The class name applied to the wrapper element
    */
   get className() {
     let className = 'lenis'
-    if (this.options.autoToggle) className += ' lenis-autoToggle'
-    if (this.isStopped) className += ' lenis-stopped'
-    if (this.isLocked) className += ' lenis-locked'
-    if (this.isScrolling) className += ' lenis-scrolling'
-    if (this.isScrolling === 'smooth') className += ' lenis-smooth'
+    const states = this.classStates
+    for (let i = 0; i < MODIFIER_CLASSES.length; i++) {
+      if (states[i]) className += ` ${MODIFIER_CLASSES[i]}`
+    }
     return className
   }
 
   private updateClassName() {
     const { classList } = this.rootElement
+    const states = this.classStates
     classList.add('lenis')
-    classList.toggle('lenis-autoToggle', this.options.autoToggle)
-    classList.toggle('lenis-stopped', this.isStopped)
-    classList.toggle('lenis-locked', this.isLocked)
-    classList.toggle('lenis-scrolling', Boolean(this.isScrolling))
-    classList.toggle('lenis-smooth', this.isScrolling === 'smooth')
+    for (let i = 0; i < MODIFIER_CLASSES.length; i++) {
+      classList.toggle(MODIFIER_CLASSES[i]!, states[i])
+    }
   }
 
   private cleanUpClassName() {
-    this.rootElement.classList.remove(
-      'lenis',
-      'lenis-autoToggle',
-      'lenis-stopped',
-      'lenis-locked',
-      'lenis-scrolling',
-      'lenis-smooth'
-    )
+    this.rootElement.classList.remove('lenis', ...MODIFIER_CLASSES)
   }
 }

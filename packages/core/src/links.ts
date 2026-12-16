@@ -1,22 +1,11 @@
-export type LinkClickAction =
-  | { type: 'anchor'; target: string }
-  | { type: 'navigate' }
-  | { type: 'none' }
-
-export interface ResolveLinkClickOptions {
-  anchors: boolean
-  stopInertiaOnNavigate: boolean
-}
-
-/**
- * Single-pass composedPath() link resolver.
- * Returns the first matching same-page anchor action, or a navigation action
- * when `stopInertiaOnNavigate` is enabled for a same-host different-pathname link.
- */
+// Single-pass composedPath() link resolver.
+// Returns an anchor hash string for same-page anchor clicks, `true` when
+// `stopInertiaOnNavigate` matches a same-host different-pathname link, or `false`.
 export function resolveLinkClick(
   event: PointerEvent | MouseEvent,
-  { anchors, stopInertiaOnNavigate }: ResolveLinkClickOptions
-): LinkClickAction {
+  anchors: boolean,
+  stopInertiaOnNavigate: boolean
+): string | boolean {
   let currentUrl: URL | undefined
   let shouldNavigate = false
 
@@ -31,29 +20,22 @@ export function resolveLinkClick(
     }
 
     currentUrl ??= new URL(window.location.href)
-
     if (currentUrl.host !== targetUrl.host) continue
 
-    if (
-      anchors &&
-      currentUrl.pathname === targetUrl.pathname &&
-      targetUrl.hash
-    ) {
-      // hash is URL-encoded (e.g. `#footnote-%E2%80%A0`); decode so it
-      // matches the raw HTML id in scrollTo's getElementById (#520)
-      let target: string
-      try {
-        target = decodeURIComponent(targetUrl.hash)
-      } catch {
-        target = targetUrl.hash
+    if (currentUrl.pathname === targetUrl.pathname) {
+      if (anchors && targetUrl.hash) {
+        // hash is URL-encoded (e.g. `#footnote-%E2%80%A0`); decode so it
+        // matches the raw HTML id in scrollTo's getElementById (#520)
+        try {
+          return decodeURIComponent(targetUrl.hash)
+        } catch {
+          return targetUrl.hash
+        }
       }
-      return { type: 'anchor', target }
-    }
-
-    if (stopInertiaOnNavigate && currentUrl.pathname !== targetUrl.pathname) {
+    } else if (stopInertiaOnNavigate) {
       shouldNavigate = true
     }
   }
 
-  return shouldNavigate ? { type: 'navigate' } : { type: 'none' }
+  return shouldNavigate
 }

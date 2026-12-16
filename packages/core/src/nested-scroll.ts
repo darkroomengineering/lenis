@@ -1,148 +1,104 @@
 import type { Orientation } from './types'
 
-const NESTED_SCROLL_CACHE_TTL = 2000
+const CACHE_TTL = 2000
 
-interface NestedScrollCache {
-  time: number
-  hasOverflowX: boolean
-  hasOverflowY: boolean
-  isScrollableX: boolean
-  isScrollableY: boolean
-  hasOverscrollBehaviorX: boolean
-  hasOverscrollBehaviorY: boolean
-  scrollWidth: number
-  scrollHeight: number
-  clientWidth: number
-  clientHeight: number
-}
+// [time, hasOverflowX, hasOverflowY, maxScrollX, maxScrollY, autoOverscrollX, autoOverscrollY]
+type NestedScrollEntry = [
+  number,
+  boolean,
+  boolean,
+  number,
+  number,
+  boolean,
+  boolean,
+]
 
-const nestedScrollCache = new WeakMap<HTMLElement, NestedScrollCache>()
+const nestedScrollCache = new WeakMap<HTMLElement, NestedScrollEntry | number>()
 
 function isOverflowScrollable(overflow: string): boolean {
   return overflow === 'auto' || overflow === 'overlay' || overflow === 'scroll'
 }
 
-function getNestedScrollCache(node: HTMLElement): NestedScrollCache {
+function getNestedScrollCache(node: HTMLElement): NestedScrollEntry | null {
   const now = Date.now()
   const cached = nestedScrollCache.get(node)
-  if (cached && now - cached.time <= NESTED_SCROLL_CACHE_TTL) {
-    return cached
-  }
-
-  const computedStyle = window.getComputedStyle(node)
-  const hasOverflowX = isOverflowScrollable(computedStyle.overflowX)
-  const hasOverflowY = isOverflowScrollable(computedStyle.overflowY)
-
-  if (!hasOverflowX && !hasOverflowY) {
-    const entry: NestedScrollCache = {
-      time: now,
-      hasOverflowX: false,
-      hasOverflowY: false,
-      isScrollableX: false,
-      isScrollableY: false,
-      hasOverscrollBehaviorX: false,
-      hasOverscrollBehaviorY: false,
-      scrollWidth: 0,
-      scrollHeight: 0,
-      clientWidth: 0,
-      clientHeight: 0,
+  if (cached !== undefined) {
+    if (typeof cached === 'number') {
+      if (now - cached <= CACHE_TTL) return null
+    } else if (now - cached[0] <= CACHE_TTL) {
+      return cached
     }
-    nestedScrollCache.set(node, entry)
-    return entry
   }
 
-  const scrollWidth = node.scrollWidth
-  const scrollHeight = node.scrollHeight
-  const clientWidth = node.clientWidth
-  const clientHeight = node.clientHeight
+  const style = getComputedStyle(node)
+  const hasX = isOverflowScrollable(style.overflowX)
+  const hasY = isOverflowScrollable(style.overflowY)
 
-  const entry: NestedScrollCache = {
-    time: now,
-    hasOverflowX,
-    hasOverflowY,
-    isScrollableX: scrollWidth > clientWidth,
-    isScrollableY: scrollHeight > clientHeight,
-    hasOverscrollBehaviorX: computedStyle.overscrollBehaviorX === 'auto',
-    hasOverscrollBehaviorY: computedStyle.overscrollBehaviorY === 'auto',
-    scrollWidth,
-    scrollHeight,
-    clientWidth,
-    clientHeight,
+  if (!hasX && !hasY) {
+    nestedScrollCache.set(node, now)
+    return null
   }
+
+  const entry: NestedScrollEntry = [
+    now,
+    hasX,
+    hasY,
+    node.scrollWidth - node.clientWidth,
+    node.scrollHeight - node.clientHeight,
+    style.overscrollBehaviorX === 'auto',
+    style.overscrollBehaviorY === 'auto',
+  ]
   nestedScrollCache.set(node, entry)
   return entry
 }
 
 export function hasNestedScroll(
   node: HTMLElement,
-  { deltaX, deltaY }: { deltaX: number; deltaY: number }
+  deltaX: number,
+  deltaY: number
 ): boolean {
   const cache = getNestedScrollCache(node)
+  if (!cache) return false
 
-  if (
-    !(
-      (cache.hasOverflowX && cache.isScrollableX) ||
-      (cache.hasOverflowY && cache.isScrollableY)
-    )
-  ) {
+  const [, hasX, hasY, maxX, maxY, autoX, autoY] = cache
+  if (!((hasX && maxX > 0) || (hasY && maxY > 0))) {
     return false
   }
 
   const isHorizontal = Math.abs(deltaX) >= Math.abs(deltaY)
-
   const scroll = Math.round(isHorizontal ? node.scrollLeft : node.scrollTop)
-  const maxScroll = isHorizontal
-    ? cache.scrollWidth - cache.clientWidth
-    : cache.scrollHeight - cache.clientHeight
+  const maxScroll = isHorizontal ? maxX : maxY
   const delta = isHorizontal ? deltaX : deltaY
-  const hasOverflow = isHorizontal ? cache.hasOverflowX : cache.hasOverflowY
-  const isScrollable = isHorizontal ? cache.isScrollableX : cache.isScrollableY
-  const hasOverscrollBehavior = isHorizontal
-    ? cache.hasOverscrollBehaviorX
-    : cache.hasOverscrollBehaviorY
+  const hasOverflow = isHorizontal ? hasX : hasY
+  const autoOverscroll = isHorizontal ? autoX : autoY
 
-  if (!hasOverscrollBehavior && (scroll >= maxScroll || scroll <= 0)) {
+  if (!autoOverscroll && (scroll >= maxScroll || scroll <= 0)) {
     return true
   }
 
-  const willScroll = delta > 0 ? scroll < maxScroll : scroll > 0
-
-  return willScroll && hasOverflow && isScrollable
+  return (
+    (delta > 0 ? scroll < maxScroll : scroll > 0) &&
+    hasOverflow &&
+    maxScroll > 0
+  )
 }
 
-/** Whether a nested scroller can be adopted by `allowNestedScroll: 'smooth'` */
-export function isNestedAdoptable(
-  element: HTMLElement,
-  hasInstance: boolean
-): boolean {
-  // one instance per element, manual instances included
-  if (hasInstance) return false
-
+// Whether a nested scroller can be adopted by `allowNestedScroll: 'smooth'`
+export function isNestedAdoptable(element: HTMLElement): boolean {
   // form fields and editable content keep their native scroll
-  if (
+  return !(
+    element.isContentEditable ||
     element instanceof HTMLInputElement ||
     element instanceof HTMLTextAreaElement ||
-    element instanceof HTMLSelectElement ||
-    element.isContentEditable
-  ) {
-    return false
-  }
-
-  return true
+    element instanceof HTMLSelectElement
+  )
 }
 
-/**
- * Determine the primary scroll axis of a nested scrollable element.
- * An element scrollable both ways defaults to vertical.
- */
+// Determine the primary scroll axis of a nested scrollable element.
+// An element scrollable both ways defaults to vertical.
 export function getNestedOrientation(element: HTMLElement): Orientation {
-  const style = getComputedStyle(element)
-  const isScrollableX =
-    isOverflowScrollable(style.overflowX) &&
-    element.scrollWidth > element.clientWidth
-  const isScrollableY =
-    isOverflowScrollable(style.overflowY) &&
-    element.scrollHeight > element.clientHeight
-
-  return isScrollableX && !isScrollableY ? 'horizontal' : 'vertical'
+  const cache = getNestedScrollCache(element)
+  if (!cache) return 'vertical'
+  const [, hasX, hasY, maxX, maxY] = cache
+  return hasX && maxX > 0 && !(hasY && maxY > 0) ? 'horizontal' : 'vertical'
 }
