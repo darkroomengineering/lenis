@@ -1,7 +1,9 @@
 {
   "schemaVersion": "2.0",
   "project": "lenis",
-  "status": "draft",
+  "status": "approved",
+  "approvedBy": "arzafran",
+  "approvedAt": "2026-12-16T21:05:00Z",
   "deviceProfiles": {
     "desktop-chromium": {
       "name": "Desktop Chromium (local macOS arm64, unthrottled)",
