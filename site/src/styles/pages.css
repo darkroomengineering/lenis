@@ -477,7 +477,6 @@
     padding-top: calc(var(--safe) + var(--header-height));
     padding-bottom: calc(20 * var(--vw));
     transform: scale(calc(1 + var(--progress1) * 3));
-    will-change: transform;
   }
 
   .home-zoom__line {
@@ -509,7 +508,6 @@
     opacity: calc(var(--progress1) * 2);
     transform-origin: 50.5% calc(50% - var(--progress1) * 27%);
     transform: translate(-54.2%, -50%) scale(calc(var(--progress1) * 18.2));
-    will-change: transform, opacity;
   }
 
   @media (width >= 800px) {

@@ -40,26 +40,29 @@
     pointer-events: none;
   }
 
-  /* === Top Progress Scrollbar (desktop) === */
+  /* === Top Progress Scrollbar (desktop / fine pointer) === */
   .scroll-progress {
-    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 100;
+    width: 100%;
+    pointer-events: none;
   }
 
-  @media (width >= 800px) {
+  @media (hover: none) {
     .scroll-progress {
-      display: block;
-      position: fixed;
-      top: 0;
-      left: 0;
-      z-index: 100;
-      width: 100%;
-      height: 4px;
-      background-color: var(--color-pink);
-      transform-origin: left center;
-      transform: scaleX(0);
-      pointer-events: none;
-      will-change: transform;
+      display: none;
     }
+  }
+
+  .scroll-progress__bar {
+    position: relative;
+    width: 100%;
+    height: calc(4 * var(--vw));
+    background-color: var(--color-pink);
+    transform-origin: 0 50%;
+    transform: scaleX(0);
   }
 
   /* === Custom Cursor (desktop pointer only) === */
@@ -152,8 +155,7 @@
     padding: calc(6 * var(--vw));
     border-radius: calc(4 * var(--vw));
     background-color: var(--color-contrast);
-    color: var(--color-primary);
-    transition: color 600ms var(--ease-out-expo);
+    color: var(--color-black);
   }
 
   .site-header__logo svg {
@@ -348,13 +350,13 @@
   }
 
   .dr-button__icon svg {
-    width: calc(24 * var(--vw));
-    height: calc(24 * var(--vw));
+    width: 100%;
+    height: 100%;
   }
 
   .dr-button--small .dr-button__icon svg {
-    width: calc(16 * var(--vw));
-    height: calc(16 * var(--vw));
+    width: 100%;
+    height: 100%;
   }
 
   .dr-button:hover:not(:disabled) .dr-button__icon {

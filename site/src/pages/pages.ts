@@ -2,6 +2,7 @@ import {
   escapeHtml,
   iconSvg,
   linkAttrs,
+  optimizeImageUrl,
   renderButton,
   renderDocument,
   renderNewsletter,
@@ -63,7 +64,7 @@ export function renderTemplatesPage(opts: {
           .map((c, i) =>
             renderShowcaseCard(c, {
               className: 'showcase-grid__item',
-              priority: i < 4,
+              priority: i < 2,
               previewPurchase: true,
             })
           )
@@ -218,7 +219,7 @@ ${
                 ${opts.majorSponsors
                   .map(
                     (s) =>
-                      `<a ${linkAttrs(s.url)} style="height:calc(80 * var(--vw))"><img src="${escapeHtml(s.badge)}" alt="${escapeHtml(s.title)}" style="height:100%;width:auto;object-fit:contain" /></a>`
+                      `<a ${linkAttrs(s.url)} style="height:calc(80 * var(--vw))"><img src="${escapeHtml(optimizeImageUrl(s.badge, 384))}" alt="${escapeHtml(s.title)}" loading="lazy" decoding="async" style="height:100%;width:auto;object-fit:contain" /></a>`
                   )
                   .join('')}
               </div>`
@@ -230,7 +231,7 @@ ${
                 ${opts.githubSponsors
                   .map(
                     (s) =>
-                      `<a ${linkAttrs(s.url)} title="${escapeHtml(s.name ?? s.login)}" style="width:48px;height:48px;border-radius:50%;overflow:hidden;border:2px solid var(--color-secondary)"><img src="${escapeHtml(s.avatarUrl)}" alt="${escapeHtml(s.name ?? s.login)}" width="48" height="48" style="width:100%;height:100%;object-fit:cover" /></a>`
+                      `<a ${linkAttrs(s.url)} title="${escapeHtml(s.name ?? s.login)}" style="width:48px;height:48px;border-radius:50%;overflow:hidden;border:2px solid var(--color-secondary)"><img src="${escapeHtml(optimizeImageUrl(s.avatarUrl, 384))}" alt="${escapeHtml(s.name ?? s.login)}" width="48" height="48" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" /></a>`
                   )
                   .join('')}
               </div>`

@@ -3,9 +3,11 @@ import {
   escapeHtml,
   iconSvg,
   linkAttrs,
+  optimizeImageUrl,
   renderButton,
   renderDocument,
   renderNewsletter,
+  renderOptimizedImg,
   renderShowcaseCard,
   safeJsonForScript,
   SITE_URL,
@@ -268,9 +270,15 @@ export function renderShowcaseEntryPage(opts: {
 
   let mediaHtml = ''
   if (card.thumbnailType === 'image' && card.thumbnail) {
-    mediaHtml = `<img src="${escapeHtml(card.thumbnail)}" alt="${escapeHtml(card.title)}" loading="eager" />`
+    mediaHtml = renderOptimizedImg({
+      src: card.thumbnail,
+      alt: card.title,
+      width: 1200,
+      sizes: '(max-width: 799px) 94vw, 90vw',
+      priority: true,
+    })
   } else if (card.thumbnail) {
-    mediaHtml = `<video src="${escapeHtml(card.thumbnail)}"${card.poster ? ` poster="${escapeHtml(card.poster)}"` : ''} autoplay muted loop playsinline controls></video>`
+    mediaHtml = `<video src="${escapeHtml(card.thumbnail)}"${card.poster ? ` poster="${escapeHtml(optimizeImageUrl(card.poster, 1200))}"` : ''} autoplay muted loop playsinline controls></video>`
   }
 
   const paletteHtml =

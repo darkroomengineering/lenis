@@ -1,5 +1,5 @@
 import { SWATCHES, type Swatch, swatchRank } from '../lib/color'
-import { escapeHtml, iconSvg, linkAttrs } from '../lib/html'
+import { escapeHtml, iconSvg, linkAttrs, renderOptimizedImg } from '../lib/html'
 import {
   computeFacetCounts,
   emptySelection,
@@ -33,12 +33,30 @@ function renderCardHtml(
   featured: boolean,
   priority: boolean
 ): string {
+  const imgSizes = featured
+    ? '(max-width: 799px) 94vw, 48vw'
+    : '(max-width: 799px) 94vw, 32vw'
+  const imgWidth = featured ? 828 : 640
+
   let mediaHtml = ''
   if (card.thumbnailType === 'image' && card.thumbnail) {
-    mediaHtml = `<img src="${escapeHtml(card.thumbnail)}" alt="${escapeHtml(card.title)}" loading="${priority ? 'eager' : 'lazy'}" decoding="async" />`
+    mediaHtml = renderOptimizedImg({
+      src: card.thumbnail,
+      alt: card.title,
+      width: imgWidth,
+      sizes: imgSizes,
+      priority,
+    })
   } else if (card.thumbnail) {
     const posterHtml = card.poster
-      ? `<img class="showcase-card__poster" src="${escapeHtml(card.poster)}" alt="${escapeHtml(card.title)}" loading="${priority ? 'eager' : 'lazy'}" decoding="async" />`
+      ? renderOptimizedImg({
+          src: card.poster,
+          alt: card.title,
+          width: imgWidth,
+          sizes: imgSizes,
+          className: 'showcase-card__poster',
+          priority,
+        })
       : ''
     mediaHtml = `${posterHtml}<video data-lazy-video${priority ? ' data-priority="1"' : ''} data-src="${escapeHtml(card.thumbnail)}" muted loop playsinline preload="none"></video>`
   }
@@ -401,8 +419,29 @@ function bootShowcase(): void {
     updateWithTransition()
   })
 
-  // Initial sync if URL had query params
-  updateDom()
+  // Populate filter popovers; only rewrite SSR grid when URL carries active filters
+  const hasInitialFilters =
+    FACETS.some((f) => selection[f].length > 0) ||
+    search !== '' ||
+    color !== null
+  if (hasInitialFilters) {
+    updateDom()
+  } else {
+    const initialCounts = computeFacetCounts(corpus, selection, '')
+    const sponsorKeys = {
+      categories: 'sponsorCategories',
+      technologies: 'sponsorTechnologies',
+      features: 'sponsorFeatures',
+    } as const
+    for (const item of sponsors) {
+      for (const facet of FACETS) {
+        for (const v of item[sponsorKeys[facet]]) {
+          initialCounts[facet][v] = (initialCounts[facet][v] ?? 0) + 1
+        }
+      }
+    }
+    renderFacetPopovers(initialCounts)
+  }
 }
 
 bootShowcase()

@@ -1,5 +1,6 @@
 import Snap from '../../../packages/snap/index'
 import { initShell } from './shell'
+import { mountWebGL } from './webgl'
 
 const clamp = (min: number, val: number, max: number) =>
   Math.max(min, Math.min(val, max))
@@ -16,7 +17,7 @@ function bootHome(): void {
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
   window.scrollTo(0, 0)
 
-  const shell = initShell()
+  const shell = initShell({ mountWebGL })
   const { lenis, webgl, setTheme } = shell
   const ac = new AbortController()
   const { signal } = ac
@@ -127,6 +128,8 @@ function bootHome(): void {
   const docTop = (el: HTMLElement | null) =>
     el ? el.getBoundingClientRect().top + window.scrollY : 0
 
+  let snap: Snap | null = null
+
   const measure = () => {
     vh = window.innerHeight
     vw = Math.min(window.innerWidth, document.documentElement.offsetWidth)
@@ -160,6 +163,7 @@ function bootHome(): void {
     const lightTop = docTop(lightEl) - vh
 
     lenis.resize()
+    snap?.resize()
 
     webgl?.setThresholds({
       top: 0,
@@ -182,7 +186,7 @@ function bootHome(): void {
   }
 
   // 4. Directional Snap matching lenis.dev
-  const snap = new Snap(lenis, {
+  snap = new Snap(lenis, {
     mode: 'directional',
     distanceThreshold: '50%',
   })
@@ -237,13 +241,8 @@ function bootHome(): void {
       const end = zoomTop + zoomHeight - vh
       const progress = clamp(0, mapRange(start, end, scroll, 0, 1), 1)
       const center = 0.6
-      const p1 =
-        Math.round(clamp(0, mapRange(0, center, progress, 0, 1), 1) * 1000) /
-        1000
-      const p2 =
-        Math.round(
-          clamp(0, mapRange(center - 0.055, 1, progress, 0, 1), 1) * 1000
-        ) / 1000
+      const p1 = clamp(0, mapRange(0, center, progress, 0, 1), 1)
+      const p2 = clamp(0, mapRange(center - 0.055, 1, progress, 0, 1), 1)
 
       if (p1 !== lastP1) {
         lastP1 = p1

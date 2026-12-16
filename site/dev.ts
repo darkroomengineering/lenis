@@ -68,6 +68,13 @@ const server = Bun.serve({
     if (url.pathname === '/home') {
       return Response.redirect(new URL('/', url.origin), 308)
     }
+    if (url.pathname === '/_vercel/image') {
+      const target = url.searchParams.get('url')
+      if (target && /^https?:\/\//.test(target)) {
+        return Response.redirect(target, 302)
+      }
+      return new Response('Bad image URL', { status: 400 })
+    }
     if (url.pathname.startsWith('/api/')) {
       return handleApi(req, url.pathname)
     }

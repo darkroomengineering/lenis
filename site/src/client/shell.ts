@@ -1,6 +1,19 @@
 import Lenis from '../../../packages/core/index'
 import { addRaf } from './raf'
-import { mountWebGL, type WebGLController } from './webgl'
+import {
+  mountParticlesWebGL,
+  type ParticlesController,
+} from './webgl-particles'
+
+export type WebGLController = ParticlesController
+export type WebGLMounter = (
+  canvas: HTMLCanvasElement,
+  opts?: { arm?: boolean }
+) => WebGLController
+
+export interface ShellOptions {
+  mountWebGL?: WebGLMounter
+}
 
 export interface ShellContext {
   lenis: Lenis
@@ -190,7 +203,7 @@ function initCustomCursor(signal: AbortSignal): () => void {
   let stopRaf: (() => void) | null = null
 
   const tick = (_time: number, dt: number) => {
-    const k = 1 - Math.exp(-12 * Math.min(dt, 0.05))
+    const k = 1 - Math.exp(-12 * Math.min(dt * 0.001, 0.05))
     cx += (tx - cx) * k
     cy += (ty - cy) * k
     el.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`
@@ -263,7 +276,7 @@ function initDebugToggle(signal: AbortSignal): () => void {
     let acc = 0
     stopFps = addRaf((_t, dt) => {
       frames++
-      acc += dt
+      acc += dt * 0.001
       if (acc >= 0.5 && fpsEl) {
         fpsEl.textContent = `${Math.round(frames / acc)} fps`
         frames = 0
@@ -294,7 +307,7 @@ function initDebugToggle(signal: AbortSignal): () => void {
   }
 }
 
-export function initShell(): ShellContext {
+export function initShell(opts?: ShellOptions): ShellContext {
   initSubscriberCountryBeacon()
 
   const ac = new AbortController()
@@ -316,23 +329,23 @@ export function initShell(): ShellContext {
   const canvas = document.getElementById(
     'lenis-webgl'
   ) as HTMLCanvasElement | null
+  const mounter = opts?.mountWebGL ?? mountParticlesWebGL
   const webgl = canvas
-    ? mountWebGL(canvas, { arm: canvas.dataset.webglMode === 'arm' })
+    ? mounter(canvas, { arm: canvas.dataset.webglMode === 'arm' })
     : null
 
   const progressEl = document.getElementById('scroll-progress')
-  let lastProgress = -1
+  const updateProgress = (progress: number) => {
+    if (!progressEl) return
+    const p = Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : 0
+    progressEl.style.transform = `scaleX(${p})`
+  }
 
   const unsubScroll = lenis.on('scroll', (instance) => {
     webgl?.setScroll(instance.scroll)
-    if (progressEl) {
-      const p = Math.round(instance.progress * 1000) / 1000
-      if (p !== lastProgress) {
-        lastProgress = p
-        progressEl.style.transform = `scaleX(${p})`
-      }
-    }
+    updateProgress(instance.progress)
   })
+  updateProgress(lenis.progress)
 
   const layoutEl = document.getElementById('site-layout')
   const footerEl = document.querySelector<HTMLElement>('.site-footer')

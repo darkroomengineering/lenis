@@ -34,10 +34,10 @@ export function renderHomePage(opts: {
   jsHref: string
 }): { html: string; markdown: string } {
   const slidesHtml = opts.showcase
-    .map((card, i) =>
+    .map((card) =>
       renderShowcaseCard(card, {
         className: 'hslides-item',
-        priority: i < 2,
+        priority: false,
       })
     )
     .join('')

@@ -1,4 +1,4 @@
-import { escapeHtml, iconSvg, linkAttrs } from '../lib/html'
+import { escapeHtml, iconSvg, linkAttrs, renderOptimizedImg } from '../lib/html'
 import {
   type ShowcaseCardData,
   stackSponsors,
@@ -36,12 +36,25 @@ function bootTemplates(): void {
   const renderCard = (card: ShowcaseCardData, idx: number) => {
     let media = ''
     if (card.thumbnailType === 'image' && card.thumbnail) {
-      media = `<img src="${escapeHtml(card.thumbnail)}" alt="${escapeHtml(card.title)}" loading="${idx < 4 ? 'eager' : 'lazy'}" />`
+      media = renderOptimizedImg({
+        src: card.thumbnail,
+        alt: card.title,
+        width: 640,
+        sizes: '(max-width: 799px) 94vw, 32vw',
+        priority: idx < 2,
+      })
     } else if (card.thumbnail) {
       const poster = card.poster
-        ? `<img class="showcase-card__poster" src="${escapeHtml(card.poster)}" alt="${escapeHtml(card.title)}" />`
+        ? renderOptimizedImg({
+            src: card.poster,
+            alt: card.title,
+            width: 640,
+            sizes: '(max-width: 799px) 94vw, 32vw',
+            className: 'showcase-card__poster',
+            priority: idx < 2,
+          })
         : ''
-      media = `${poster}<video data-lazy-video${idx < 4 ? ' data-priority="1"' : ''} data-src="${escapeHtml(card.thumbnail)}" muted loop playsinline preload="none"></video>`
+      media = `${poster}<video data-lazy-video${idx < 2 ? ' data-priority="1"' : ''} data-src="${escapeHtml(card.thumbnail)}" muted loop playsinline preload="none"></video>`
     }
     const previewAttrs = card.purchase
       ? ` data-preview-href="${escapeHtml(card.href)}" data-preview-purchase="${escapeHtml(card.purchase)}" data-preview-title="${escapeHtml(card.title)}"`

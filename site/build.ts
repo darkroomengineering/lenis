@@ -69,17 +69,37 @@ function buildIconSprite(): string {
     .filter((f) => f.endsWith('.svg'))
     .sort()
   const symbols: string[] = []
+  const PRESERVED_ATTRS = [
+    'fill',
+    'stroke',
+    'stroke-width',
+    'stroke-linecap',
+    'stroke-linejoin',
+  ]
   for (const file of files) {
     const id = `icon-${file.replace(/\.svg$/, '')}`
     const raw = readFileSync(join(iconsDir, file), 'utf8').trim()
-    const viewBox = raw.match(/viewBox="([^"]+)"/)?.[1] ?? '0 0 24 24'
+    const openTag = raw.match(/^<svg[^>]*>/i)?.[0] ?? ''
+    const viewBox = openTag.match(/viewBox="([^"]+)"/)?.[1] ?? '0 0 24 24'
+    const rootAttrs = PRESERVED_ATTRS.map((attr) => {
+      const m = openTag.match(new RegExp(`\\b${attr}="([^"]+)"`, 'i'))
+      if (!m?.[1]) return ''
+      const val =
+        (attr === 'fill' || attr === 'stroke') && m[1] !== 'none'
+          ? 'currentColor'
+          : m[1]
+      return ` ${attr}="${val}"`
+    }).join('')
     const inner = raw
       .replace(/^<svg[^>]*>/i, '')
       .replace(/<\/svg>$/i, '')
+      .replace(/<title>[\s\S]*?<\/title>/gi, '')
       .replace(/fill="(?!none)[^"]*"/gi, 'fill="currentColor"')
       .replace(/stroke="(?!none)[^"]*"/gi, 'stroke="currentColor"')
       .trim()
-    symbols.push(`<symbol id="${id}" viewBox="${viewBox}">${inner}</symbol>`)
+    symbols.push(
+      `<symbol id="${id}" viewBox="${viewBox}"${rootAttrs}>${inner}</symbol>`
+    )
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" style="display:none">${symbols.join('')}</svg>`
 }

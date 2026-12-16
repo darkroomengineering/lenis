@@ -4,6 +4,17 @@
   "outputDirectory": "site/dist",
   "cleanUrls": true,
   "trailingSlash": false,
+  "images": {
+    "sizes": [384, 640, 828, 1200],
+    "formats": ["image/avif", "image/webp"],
+    "domains": [
+      "lenis-api.drkrm.workers.dev",
+      "images.ctfassets.net",
+      "assets.darkroom.engineering",
+      "avatars.githubusercontent.com"
+    ],
+    "minimumCacheTTL": 2678400
+  },
   "redirects": [{ "source": "/home", "destination": "/", "permanent": true }],
   "headers": [
     {

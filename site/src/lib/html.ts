@@ -4,6 +4,57 @@ import { toUtmHref } from './showcase'
 export const SITE_URL = 'https://lenis.dev'
 export const SOCIAL_IMAGE = `${SITE_URL}/og.png?v=1`
 
+const OPTIMIZABLE_IMAGE_HOSTS = new Set([
+  'lenis-api.drkrm.workers.dev',
+  'images.ctfassets.net',
+  'assets.darkroom.engineering',
+  'avatars.githubusercontent.com',
+])
+
+const IMAGE_WIDTHS = [384, 640, 828, 1200] as const
+
+export function optimizeImageUrl(
+  url: string,
+  width = 640,
+  quality = 75
+): string {
+  if (!url || !url.startsWith('http')) return url
+  try {
+    const parsed = new URL(url)
+    if (!OPTIMIZABLE_IMAGE_HOSTS.has(parsed.hostname)) return url
+    if (/\.svg$/i.test(parsed.pathname)) return url
+    return `/_vercel/image?url=${encodeURIComponent(url)}&w=${width}&q=${quality}`
+  } catch {
+    return url
+  }
+}
+
+export function renderOptimizedImg(opts: {
+  src: string
+  alt: string
+  width?: number
+  sizes?: string
+  className?: string
+  priority?: boolean
+}): string {
+  const width = opts.width ?? 640
+  const optimized = optimizeImageUrl(opts.src, width)
+  const isOptimized = optimized !== opts.src
+  const srcset = isOptimized
+    ? IMAGE_WIDTHS.map((w) => `${optimizeImageUrl(opts.src, w)} ${w}w`).join(
+        ', '
+      )
+    : ''
+  const cls = opts.className ? ` class="${escapeHtml(opts.className)}"` : ''
+  const srcsetAttr = srcset
+    ? ` srcset="${escapeHtml(srcset)}" sizes="${escapeHtml(opts.sizes ?? '(max-width: 799px) 94vw, 32vw')}"`
+    : ''
+  const loading = opts.priority
+    ? 'loading="eager" fetchpriority="high"'
+    : 'loading="lazy"'
+  return `<img${cls} src="${escapeHtml(optimized)}"${srcsetAttr} alt="${escapeHtml(opts.alt)}" ${loading} decoding="async" />`
+}
+
 export function escapeHtml(str: string): string {
   return str
     .replaceAll('&', '&amp;')
@@ -185,12 +236,30 @@ export function renderShowcaseCard(
     ? ` style="view-transition-name:${escapeHtml(opts.viewTransitionName)}"`
     : ''
 
+  const imgSizes = opts.featured
+    ? '(max-width: 799px) 94vw, 48vw'
+    : '(max-width: 799px) 94vw, 32vw'
+  const imgWidth = opts.featured ? 828 : 640
+
   let mediaHtml = ''
   if (card.thumbnailType === 'image' && card.thumbnail) {
-    mediaHtml = `<img src="${escapeHtml(card.thumbnail)}" alt="${escapeHtml(card.title)}" loading="${opts.priority ? 'eager' : 'lazy'}" decoding="async" />`
+    mediaHtml = renderOptimizedImg({
+      src: card.thumbnail,
+      alt: card.title,
+      width: imgWidth,
+      sizes: imgSizes,
+      priority: opts.priority,
+    })
   } else if (card.thumbnail) {
     const posterHtml = card.poster
-      ? `<img class="showcase-card__poster" src="${escapeHtml(card.poster)}" alt="${escapeHtml(card.title)}" loading="${opts.priority ? 'eager' : 'lazy'}" decoding="async" />`
+      ? renderOptimizedImg({
+          src: card.poster,
+          alt: card.title,
+          width: imgWidth,
+          sizes: imgSizes,
+          className: 'showcase-card__poster',
+          priority: opts.priority,
+        })
       : ''
     mediaHtml = `${posterHtml}<video data-lazy-video${opts.priority ? ' data-priority="1"' : ''} data-src="${escapeHtml(card.thumbnail)}" muted loop playsinline preload="none"></video>`
   }
@@ -259,7 +328,7 @@ export function renderDocument(opts: DocumentOptions): string {
     ? opts.bodyHtml
     : `
 <a class="skip-link" href="#main-content">Skip to content</a>
-<div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+<div class="scroll-progress" aria-hidden="true"><div class="scroll-progress__bar" id="scroll-progress"></div></div>
 <div class="custom-cursor" id="custom-cursor" aria-hidden="true"></div>
 <div class="site-layout${opts.overlayHeader ? ' site-layout--overlay-header' : ''}" id="site-layout" data-theme="${theme}">
   ${webglHtml}
