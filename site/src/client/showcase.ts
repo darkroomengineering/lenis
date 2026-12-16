@@ -114,7 +114,17 @@ function bootShowcase(): void {
     }
   }
 
-  let search = params.get('search') ?? ''
+  type SearchState =
+    | { kind: 'idle'; query: string }
+    | { kind: 'debouncing'; draft: string; committed: string; timerId: number }
+
+  let searchState: SearchState = {
+    kind: 'idle',
+    query: params.get('search') ?? '',
+  }
+  const currentSearch = () =>
+    searchState.kind === 'idle' ? searchState.query : searchState.committed
+
   let color: Swatch | null =
     SWATCHES.find((s) => s.name === params.get('color'))?.name ?? null
   let page = 0
@@ -138,7 +148,7 @@ function bootShowcase(): void {
   const colorTriggerLabel = document.getElementById('color-trigger-label')
   const colorPopover = document.getElementById('popover-color')
 
-  if (searchInput && search) searchInput.value = search
+  if (searchInput && currentSearch()) searchInput.value = currentSearch()
 
   const syncUrl = () => {
     const next = new URLSearchParams()
@@ -148,7 +158,8 @@ function bootShowcase(): void {
       }
     }
     if (color) next.set('color', color)
-    if (search) next.set('search', search)
+    const activeSearch = currentSearch()
+    if (activeSearch) next.set('search', activeSearch)
     const qs = next.toString()
     history.replaceState(
       {},
@@ -211,10 +222,11 @@ function bootShowcase(): void {
     const matchesColor = (item: ShowcaseCardData) =>
       !color || swatchRank(item.palette, color) >= 0
 
+    const activeSearch = currentSearch()
     const counts = computeFacetCounts(
       corpus.filter(matchesColor),
       selection,
-      search
+      activeSearch
     )
     const sponsorKeys = {
       categories: 'sponsorCategories',
@@ -257,12 +269,12 @@ function bootShowcase(): void {
       searchClear.hidden = !hasSearch
     }
 
-    const isFiltered = hasSelection || search !== ''
+    const isFiltered = hasSelection || activeSearch !== ''
     const filteredList = sortedList.filter((item) => {
       if (isFiltered && item.sponsored) return false
       return (
         FACETS.every((f) => matchesFacet(item, f, selection[f])) &&
-        matchesSearch(item, search) &&
+        matchesSearch(item, activeSearch) &&
         matchesColor(item)
       )
     })
@@ -296,7 +308,11 @@ function bootShowcase(): void {
     } else {
       gridEl.innerHTML = sliced
         .map((c, idx) =>
-          renderCardHtml(c, idx < 2 && !isNarrowed && search === '', idx < 2)
+          renderCardHtml(
+            c,
+            idx < 2 && !isNarrowed && activeSearch === '',
+            idx < 2
+          )
         )
         .join('')
     }
@@ -392,26 +408,55 @@ function bootShowcase(): void {
     updateWithTransition()
   })
 
-  let debounceTimer: number | undefined
-  searchInput?.addEventListener('input', () => {
-    const val = searchInput.value
-    if (searchIcon && searchClear) {
-      searchIcon.hidden = val !== ''
-      searchClear.hidden = val === ''
+  const transitionSearch = (
+    event:
+      | { type: 'input'; value: string }
+      | { type: 'commit' }
+      | { type: 'clear' }
+  ) => {
+    if (event.type === 'input') {
+      if (searchState.kind === 'debouncing') {
+        window.clearTimeout(searchState.timerId)
+      }
+      if (searchIcon && searchClear) {
+        searchIcon.hidden = event.value !== ''
+        searchClear.hidden = event.value === ''
+      }
+      const committed = currentSearch()
+      const timerId = window.setTimeout(
+        () => transitionSearch({ type: 'commit' }),
+        500
+      )
+      searchState = {
+        kind: 'debouncing',
+        draft: event.value,
+        committed,
+        timerId,
+      }
+      return
     }
-    window.clearTimeout(debounceTimer)
-    debounceTimer = window.setTimeout(() => {
-      search = val.trim()
+    if (event.type === 'commit') {
+      if (searchState.kind !== 'debouncing') return
+      searchState = { kind: 'idle', query: searchState.draft.trim() }
       page = 0
       updateWithTransition()
-    }, 500)
+      return
+    }
+    if (searchState.kind === 'debouncing') {
+      window.clearTimeout(searchState.timerId)
+    }
+    if (searchInput) searchInput.value = ''
+    searchState = { kind: 'idle', query: '' }
+    page = 0
+    updateWithTransition()
+  }
+
+  searchInput?.addEventListener('input', () => {
+    transitionSearch({ type: 'input', value: searchInput.value })
   })
 
   searchClear?.addEventListener('click', () => {
-    if (searchInput) searchInput.value = ''
-    search = ''
-    page = 0
-    updateWithTransition()
+    transitionSearch({ type: 'clear' })
   })
 
   loadMoreBtn?.addEventListener('click', () => {
@@ -422,7 +467,7 @@ function bootShowcase(): void {
   // Populate filter popovers; only rewrite SSR grid when URL carries active filters
   const hasInitialFilters =
     FACETS.some((f) => selection[f].length > 0) ||
-    search !== '' ||
+    currentSearch() !== '' ||
     color !== null
   if (hasInitialFilters) {
     updateDom()

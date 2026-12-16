@@ -44,11 +44,25 @@ export class Snap {
     width: window.innerWidth,
     height: window.innerHeight,
   }
-  isStopped = false
+  #phase: 'idle' | 'stopped' | 'destroyed' = 'idle'
   onSnapDebounced: DebouncedFunction<[VirtualScrollData]>
   currentSnapIndex?: number
 
   private readonly abortController = new AbortController()
+
+  get isStopped(): boolean {
+    return this.#phase !== 'idle'
+  }
+
+  set isStopped(value: boolean) {
+    if (this.#phase === 'destroyed') return
+    if (value) {
+      this.#phase = 'stopped'
+      this.onSnapDebounced.cancel()
+    } else {
+      this.#phase = 'idle'
+    }
+  }
 
   constructor(
     private lenis: Lenis,
@@ -102,6 +116,8 @@ export class Snap {
    * Destroy the snap instance
    */
   destroy() {
+    if (this.#phase === 'destroyed') return
+    this.#phase = 'destroyed'
     this.onSnapDebounced.cancel()
     this.lenis.off('virtual-scroll', this.onSnapDebounced)
     this.abortController.abort()
@@ -116,14 +132,19 @@ export class Snap {
    * Start the snap after it has been stopped
    */
   start() {
-    this.isStopped = false
+    if (this.#phase === 'stopped') {
+      this.#phase = 'idle'
+    }
   }
 
   /**
    * Stop the snap
    */
   stop() {
-    this.isStopped = true
+    if (this.#phase === 'idle') {
+      this.#phase = 'stopped'
+      this.onSnapDebounced.cancel()
+    }
   }
 
   /**
@@ -238,6 +259,7 @@ export class Snap {
   }
 
   goTo(index: number) {
+    if (this.#phase === 'destroyed') return
     const snaps = this.computeSnaps()
 
     if (snaps.length === 0) return
@@ -254,12 +276,14 @@ export class Snap {
       lock: this.isLocked,
       userData: { initiator: 'snap' },
       onStart: () => {
+        if (this.#phase === 'destroyed') return
         this.options.onSnapStart?.({
           index: this.currentSnapIndex,
           ...currentSnap,
         })
       },
       onComplete: () => {
+        if (this.#phase === 'destroyed') return
         this.options.onSnapComplete?.({
           index: this.currentSnapIndex,
           ...currentSnap,

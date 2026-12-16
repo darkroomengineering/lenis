@@ -1005,68 +1005,161 @@ export function mountWebGL(
   canvas.dataset.gpuBackend = 'webgl2'
   const armEnabled = options?.arm ?? true
 
-  const rawParticlesProgram = createProgram(
-    gl,
-    PARTICLES_VERT_SRC,
-    PARTICLES_FRAG_SRC
-  )
-  const armProgram = armEnabled
-    ? createProgram(gl, ARM_VERT_SRC, ARM_FRAG_SRC)
-    : null
-  const rawParticles = createParticles(gl)
+  interface ParticleLocations {
+    view: WebGLUniformLocation | null
+    projection: WebGLUniformLocation | null
+    resolution: WebGLUniformLocation | null
+    time: WebGLUniformLocation | null
+    scroll: WebGLUniformLocation | null
+    dpr: WebGLUniformLocation | null
+    color: WebGLUniformLocation | null
+  }
 
-  if (!rawParticlesProgram || !rawParticles || (armEnabled && !armProgram)) {
-    if (rawParticlesProgram) gl.deleteProgram(rawParticlesProgram)
-    if (armProgram) gl.deleteProgram(armProgram)
-    if (rawParticles) {
-      gl.deleteVertexArray(rawParticles.vao)
-      gl.deleteBuffer(rawParticles.vbo)
+  interface ArmLocations {
+    model: WebGLUniformLocation | null
+    view: WebGLUniformLocation | null
+    projection: WebGLUniformLocation | null
+    baseColor: WebGLUniformLocation | null
+    roughness: WebGLUniformLocation | null
+    metalness: WebGLUniformLocation | null
+    ambientColor: WebGLUniformLocation | null
+    lightDir1: WebGLUniformLocation | null
+    lightColor1: WebGLUniformLocation | null
+    lightIntensity1: WebGLUniformLocation | null
+    lightDir2: WebGLUniformLocation | null
+    lightColor2: WebGLUniformLocation | null
+    lightIntensity2: WebGLUniformLocation | null
+    lightMode: WebGLUniformLocation | null
+  }
+
+  interface GlResources {
+    particlesProgram: WebGLProgram
+    armProgram: WebGLProgram | null
+    particles: ParticleResources
+    pLoc: ParticleLocations
+    aLoc: ArmLocations | null
+    arm1Mesh: GpuMesh | null
+    arm2Mesh: GpuMesh | null
+    fetchAc: AbortController
+  }
+
+  type WebGLState =
+    | { kind: 'active'; res: GlResources }
+    | { kind: 'lost' }
+    | { kind: 'destroyed' }
+
+  function deleteGpuMesh(mesh: GpuMesh | null): void {
+    if (!mesh) return
+    gl.deleteVertexArray(mesh.vao)
+    for (let i = 0; i < mesh.vbos.length; i++) {
+      const vbo = mesh.vbos[i]
+      if (vbo) gl.deleteBuffer(vbo)
     }
-    return NOOP_CONTROLLER
+    gl.deleteBuffer(mesh.ebo)
   }
 
-  const particlesProgram: WebGLProgram = rawParticlesProgram
-  const particles: ParticleResources = rawParticles
+  function buildResources(): GlResources | null {
+    const rawParticlesProgram = createProgram(
+      gl,
+      PARTICLES_VERT_SRC,
+      PARTICLES_FRAG_SRC
+    )
+    const armProgram = armEnabled
+      ? createProgram(gl, ARM_VERT_SRC, ARM_FRAG_SRC)
+      : null
+    const rawParticles = createParticles(gl)
 
-  // Cache uniform locations
-  const pLoc = {
-    view: gl.getUniformLocation(particlesProgram, 'uView'),
-    projection: gl.getUniformLocation(particlesProgram, 'uProjection'),
-    resolution: gl.getUniformLocation(particlesProgram, 'uResolution'),
-    time: gl.getUniformLocation(particlesProgram, 'uTime'),
-    scroll: gl.getUniformLocation(particlesProgram, 'uScroll'),
-    dpr: gl.getUniformLocation(particlesProgram, 'uDpr'),
-    color: gl.getUniformLocation(particlesProgram, 'uColor'),
-  }
-
-  const aLoc = armProgram
-    ? {
-        model: gl.getUniformLocation(armProgram, 'uModel'),
-        view: gl.getUniformLocation(armProgram, 'uView'),
-        projection: gl.getUniformLocation(armProgram, 'uProjection'),
-        baseColor: gl.getUniformLocation(armProgram, 'uBaseColor'),
-        roughness: gl.getUniformLocation(armProgram, 'uRoughness'),
-        metalness: gl.getUniformLocation(armProgram, 'uMetalness'),
-        ambientColor: gl.getUniformLocation(armProgram, 'uAmbientColor'),
-        lightDir1: gl.getUniformLocation(armProgram, 'uLightDir1'),
-        lightColor1: gl.getUniformLocation(armProgram, 'uLightColor1'),
-        lightIntensity1: gl.getUniformLocation(armProgram, 'uLightIntensity1'),
-        lightDir2: gl.getUniformLocation(armProgram, 'uLightDir2'),
-        lightColor2: gl.getUniformLocation(armProgram, 'uLightColor2'),
-        lightIntensity2: gl.getUniformLocation(armProgram, 'uLightIntensity2'),
-        lightMode: gl.getUniformLocation(armProgram, 'uLightMode'),
+    if (!rawParticlesProgram || !rawParticles || (armEnabled && !armProgram)) {
+      if (rawParticlesProgram) gl.deleteProgram(rawParticlesProgram)
+      if (armProgram) gl.deleteProgram(armProgram)
+      if (rawParticles) {
+        gl.deleteVertexArray(rawParticles.vao)
+        gl.deleteBuffer(rawParticles.vbo)
       }
-    : null
+      return null
+    }
 
-  // Static uniform initialization
-  gl.useProgram(particlesProgram)
-  gl.uniform3f(pLoc.color, 1.0, 207 / 255, 206 / 255)
+    const pLoc: ParticleLocations = {
+      view: gl.getUniformLocation(rawParticlesProgram, 'uView'),
+      projection: gl.getUniformLocation(rawParticlesProgram, 'uProjection'),
+      resolution: gl.getUniformLocation(rawParticlesProgram, 'uResolution'),
+      time: gl.getUniformLocation(rawParticlesProgram, 'uTime'),
+      scroll: gl.getUniformLocation(rawParticlesProgram, 'uScroll'),
+      dpr: gl.getUniformLocation(rawParticlesProgram, 'uDpr'),
+      color: gl.getUniformLocation(rawParticlesProgram, 'uColor'),
+    }
 
-  if (armProgram && aLoc) {
-    gl.useProgram(armProgram)
-    gl.uniform3f(aLoc.lightDir1, LIGHT_DIR_1[0], LIGHT_DIR_1[1], LIGHT_DIR_1[2])
-    gl.uniform3f(aLoc.lightDir2, LIGHT_DIR_2[0], LIGHT_DIR_2[1], LIGHT_DIR_2[2])
+    const aLoc: ArmLocations | null = armProgram
+      ? {
+          model: gl.getUniformLocation(armProgram, 'uModel'),
+          view: gl.getUniformLocation(armProgram, 'uView'),
+          projection: gl.getUniformLocation(armProgram, 'uProjection'),
+          baseColor: gl.getUniformLocation(armProgram, 'uBaseColor'),
+          roughness: gl.getUniformLocation(armProgram, 'uRoughness'),
+          metalness: gl.getUniformLocation(armProgram, 'uMetalness'),
+          ambientColor: gl.getUniformLocation(armProgram, 'uAmbientColor'),
+          lightDir1: gl.getUniformLocation(armProgram, 'uLightDir1'),
+          lightColor1: gl.getUniformLocation(armProgram, 'uLightColor1'),
+          lightIntensity1: gl.getUniformLocation(
+            armProgram,
+            'uLightIntensity1'
+          ),
+          lightDir2: gl.getUniformLocation(armProgram, 'uLightDir2'),
+          lightColor2: gl.getUniformLocation(armProgram, 'uLightColor2'),
+          lightIntensity2: gl.getUniformLocation(
+            armProgram,
+            'uLightIntensity2'
+          ),
+          lightMode: gl.getUniformLocation(armProgram, 'uLightMode'),
+        }
+      : null
+
+    gl.useProgram(rawParticlesProgram)
+    gl.uniform3f(pLoc.color, 1.0, 207 / 255, 206 / 255)
+
+    if (armProgram && aLoc) {
+      gl.useProgram(armProgram)
+      gl.uniform3f(
+        aLoc.lightDir1,
+        LIGHT_DIR_1[0],
+        LIGHT_DIR_1[1],
+        LIGHT_DIR_1[2]
+      )
+      gl.uniform3f(
+        aLoc.lightDir2,
+        LIGHT_DIR_2[0],
+        LIGHT_DIR_2[1],
+        LIGHT_DIR_2[2]
+      )
+    }
+
+    return {
+      particlesProgram: rawParticlesProgram,
+      armProgram,
+      particles: rawParticles,
+      pLoc,
+      aLoc,
+      arm1Mesh: null,
+      arm2Mesh: null,
+      fetchAc: new AbortController(),
+    }
   }
+
+  function disposeResources(res: GlResources, deleteGlObjects: boolean): void {
+    res.fetchAc.abort()
+    if (!deleteGlObjects) return
+    deleteGpuMesh(res.arm1Mesh)
+    deleteGpuMesh(res.arm2Mesh)
+    res.arm1Mesh = null
+    res.arm2Mesh = null
+    gl.deleteVertexArray(res.particles.vao)
+    gl.deleteBuffer(res.particles.vbo)
+    gl.deleteProgram(res.particlesProgram)
+    if (res.armProgram) gl.deleteProgram(res.armProgram)
+  }
+
+  const initialRes = buildResources()
+  if (!initialRes) return NOOP_CONTROLLER
 
   // Pre-allocated matrices & pose scratch space
   const projectionMatrix = new Float32Array(16)
@@ -1097,32 +1190,31 @@ export function mountWebGL(
   let lightStart: number | undefined
   let sortedThresholds: number[] = []
   let elapsedTime = 0
-  let destroyed = false
-  let contextLost = false
-  let arm1Mesh: GpuMesh | null = null
-  let arm2Mesh: GpuMesh | null = null
+  let state: WebGLState = { kind: 'active', res: initialRes }
   let unsubRaf: (() => void) | null = null
   let staticFrameId: number | null = null
 
-  const abortController = new AbortController()
   const reducedMotionMq =
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-reduced-motion: reduce)')
       : null
   let reducedMotion = reducedMotionMq?.matches ?? false
 
-  function deleteGpuMesh(mesh: GpuMesh | null): void {
-    if (!mesh) return
-    gl.deleteVertexArray(mesh.vao)
-    for (let i = 0; i < mesh.vbos.length; i++) {
-      const vbo = mesh.vbos[i]
-      if (vbo) gl.deleteBuffer(vbo)
+  function stopLoop(): void {
+    if (unsubRaf) {
+      unsubRaf()
+      unsubRaf = null
     }
-    gl.deleteBuffer(mesh.ebo)
+    if (staticFrameId !== null) {
+      cancelAnimationFrame(staticFrameId)
+      staticFrameId = null
+    }
   }
 
   function render(): void {
-    if (destroyed || contextLost) return
+    if (state.kind !== 'active') return
+    const { res } = state
+    const { particlesProgram, armProgram, particles, pLoc, aLoc } = res
 
     const isLight = lightStart !== undefined && scroll >= lightStart
 
@@ -1137,7 +1229,7 @@ export function mountWebGL(
     // 1. Render 3D Arm (opaque, depth write enabled, DoubleSide)
     if (armEnabled && armProgram && aLoc) {
       evaluatePose(pose, scroll, sortedThresholds)
-      const activeMesh = pose.type === 1 ? arm1Mesh : arm2Mesh
+      const activeMesh = pose.type === 1 ? res.arm1Mesh : res.arm2Mesh
 
       if (pose.visible && activeMesh) {
         mat4ComposeEulerXYZ(
@@ -1266,7 +1358,8 @@ export function mountWebGL(
   }
 
   function scheduleStaticRender(): void {
-    if (destroyed || !reducedMotion || staticFrameId !== null) return
+    if (state.kind !== 'active' || !reducedMotion || staticFrameId !== null)
+      return
     staticFrameId = requestAnimationFrame(() => {
       staticFrameId = null
       render()
@@ -1279,7 +1372,7 @@ export function mountWebGL(
   }
 
   function syncLoopMode(): void {
-    if (destroyed) return
+    if (state.kind !== 'active') return
     if (reducedMotion) {
       if (unsubRaf) {
         unsubRaf()
@@ -1302,18 +1395,69 @@ export function mountWebGL(
     syncLoopMode()
   }
 
+  function loadModel(
+    res: GlResources,
+    url: string,
+    assign: (mesh: GpuMesh) => void
+  ): void {
+    fetch(url, { signal: res.fetchAc.signal })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`Failed to fetch ${url}: ${response.status}`)
+        }
+        return response.arrayBuffer()
+      })
+      .then((buf) => {
+        if (state.kind !== 'active' || state.res !== res) return
+        const parsed = parseGlb(buf)
+        const gpuMesh = uploadGlbMesh(gl, parsed)
+        if (!gpuMesh) return
+        if (state.kind !== 'active' || state.res !== res) {
+          deleteGpuMesh(gpuMesh)
+          return
+        }
+        assign(gpuMesh)
+        if (reducedMotion) {
+          scheduleStaticRender()
+        }
+      })
+      .catch(() => {
+        // Ignore aborted or failed model fetches; particles and backdrop remain functional
+      })
+  }
+
+  function loadArmModels(res: GlResources): void {
+    if (!armEnabled) return
+    loadModel(res, '/models/arm.glb', (mesh) => {
+      deleteGpuMesh(res.arm1Mesh)
+      res.arm1Mesh = mesh
+    })
+    loadModel(res, '/models/arm2.glb', (mesh) => {
+      deleteGpuMesh(res.arm2Mesh)
+      res.arm2Mesh = mesh
+    })
+  }
+
   function onContextLost(event: Event): void {
     event.preventDefault()
-    contextLost = true
+    if (state.kind !== 'active') return
+    disposeResources(state.res, false)
+    stopLoop()
+    state = { kind: 'lost' }
   }
 
   function onContextRestored(): void {
-    contextLost = false
-    if (reducedMotion) scheduleStaticRender()
+    if (state.kind !== 'lost') return
+    const rebuilt = buildResources()
+    if (!rebuilt) return
+    state = { kind: 'active', res: rebuilt }
+    resize()
+    loadArmModels(rebuilt)
+    syncLoopMode()
   }
 
   function resize(): void {
-    if (destroyed) return
+    if (state.kind !== 'active') return
     dpr = Math.min(window.devicePixelRatio || 1, 2)
     width = Math.max(1, Math.round(canvas.clientWidth || window.innerWidth))
     height = Math.max(1, Math.round(canvas.clientHeight || window.innerHeight))
@@ -1341,31 +1485,6 @@ export function mountWebGL(
     }
   }
 
-  function loadModel(url: string, assign: (mesh: GpuMesh) => void): void {
-    fetch(url, { signal: abortController.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status}`)
-        return res.arrayBuffer()
-      })
-      .then((buf) => {
-        if (destroyed || contextLost) return
-        const parsed = parseGlb(buf)
-        const gpuMesh = uploadGlbMesh(gl, parsed)
-        if (!gpuMesh) return
-        if (destroyed) {
-          deleteGpuMesh(gpuMesh)
-          return
-        }
-        assign(gpuMesh)
-        if (reducedMotion) {
-          scheduleStaticRender()
-        }
-      })
-      .catch(() => {
-        // Ignore aborted or failed model fetches; particles and backdrop remain functional
-      })
-  }
-
   canvas.addEventListener('webglcontextlost', onContextLost)
   canvas.addEventListener('webglcontextrestored', onContextRestored)
   reducedMotionMq?.addEventListener('change', onReducedMotionChange)
@@ -1377,23 +1496,12 @@ export function mountWebGL(
   }
 
   resize()
-
-  if (armEnabled) {
-    loadModel('/models/arm.glb', (mesh) => {
-      deleteGpuMesh(arm1Mesh)
-      arm1Mesh = mesh
-    })
-    loadModel('/models/arm2.glb', (mesh) => {
-      deleteGpuMesh(arm2Mesh)
-      arm2Mesh = mesh
-    })
-  }
-
+  loadArmModels(initialRes)
   syncLoopMode()
 
   return {
     setScroll(nextScroll: number): void {
-      if (destroyed || nextScroll === scroll) return
+      if (state.kind === 'destroyed' || nextScroll === scroll) return
       scroll = nextScroll
       if (reducedMotion) {
         scheduleStaticRender()
@@ -1401,7 +1509,7 @@ export function mountWebGL(
     },
 
     setThresholds(thresholds: Record<string, number>): void {
-      if (destroyed) return
+      if (state.kind === 'destroyed') return
       const nextLightStart = thresholds['light-start']
       lightStart =
         typeof nextLightStart === 'number' && Number.isFinite(nextLightStart)
@@ -1419,19 +1527,11 @@ export function mountWebGL(
     resize,
 
     destroy(): void {
-      if (destroyed) return
-      destroyed = true
+      if (state.kind === 'destroyed') return
+      const prev = state
+      state = { kind: 'destroyed' }
 
-      abortController.abort()
-
-      if (unsubRaf) {
-        unsubRaf()
-        unsubRaf = null
-      }
-      if (staticFrameId !== null) {
-        cancelAnimationFrame(staticFrameId)
-        staticFrameId = null
-      }
+      stopLoop()
 
       canvas.removeEventListener('webglcontextlost', onContextLost)
       canvas.removeEventListener('webglcontextrestored', onContextRestored)
@@ -1443,16 +1543,8 @@ export function mountWebGL(
         window.removeEventListener('resize', resize)
       }
 
-      deleteGpuMesh(arm1Mesh)
-      deleteGpuMesh(arm2Mesh)
-      arm1Mesh = null
-      arm2Mesh = null
-
-      gl.deleteVertexArray(particles.vao)
-      gl.deleteBuffer(particles.vbo)
-      gl.deleteProgram(particlesProgram)
-      if (armProgram) {
-        gl.deleteProgram(armProgram)
+      if (prev.kind === 'active') {
+        disposeResources(prev.res, true)
       }
     },
   }

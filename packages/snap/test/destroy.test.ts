@@ -58,3 +58,39 @@ test('a removed element is not measured again', async () => {
 
   expect(snapElement!.rect.top).toBe(1000)
 })
+
+test('stop cancels a pending debounced snap across stop -> start', async () => {
+  snap.add(0)
+  snap.add(100)
+
+  window.dispatchEvent(
+    new WheelEvent('wheel', { deltaX: 0, deltaY: 60, cancelable: true })
+  )
+  snap.stop()
+  snap.start()
+
+  await sleep(150)
+  await expect.poll(() => lenis.isScrolling, { timeout: 3000 }).toBe(false)
+  expect(window.scrollY).toBe(60)
+})
+
+test('destroy mid-snap suppresses onSnapComplete', async () => {
+  let completed = false
+  snap.destroy()
+  snap = new Snap(lenis, {
+    type: 'mandatory',
+    duration: 0.2,
+    debounce: 50,
+    onSnapComplete: () => {
+      completed = true
+    },
+  })
+  snap.add(0)
+  snap.add(400)
+
+  snap.goTo(1)
+  snap.destroy()
+
+  await sleep(300)
+  expect(completed).toBe(false)
+})
