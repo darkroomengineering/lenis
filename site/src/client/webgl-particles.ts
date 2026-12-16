@@ -115,6 +115,7 @@ export function mountParticlesWebGL(
       : gl.getParameter(gl.RENDERER)
   )
   if (/swiftshader|llvmpipe|software/i.test(renderer)) return NOOP
+  canvas.dataset.gpuBackend = 'webgl2'
 
   const vs = compile(gl, gl.VERTEX_SHADER, VERT_SRC)
   const fs = compile(gl, gl.FRAGMENT_SHADER, FRAG_SRC)

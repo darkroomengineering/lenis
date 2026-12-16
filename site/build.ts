@@ -144,27 +144,39 @@ async function buildJsBundles(): Promise<Record<string, string>> {
     ['examples', 'examples.ts'],
   ] as const
 
+  const entryPaths = entries.map(([, file]) =>
+    join(SITE_DIR, 'src/client', file)
+  )
+  const result = await Bun.build({
+    entrypoints: entryPaths,
+    outdir: ASSETS_DIR,
+    publicPath: '/assets/',
+    naming: {
+      entry: '[name].[hash].[ext]',
+      chunk: 'chunk-[hash].[ext]',
+    },
+    minify: true,
+    target: 'browser',
+    format: 'esm',
+    splitting: true,
+    sourcemap: 'none',
+  })
+  if (!result.success) {
+    throw new Error(
+      `JS build failed: ${result.logs.map((l) => l.message).join('\n')}`
+    )
+  }
+
   const outMap: Record<string, string> = {}
-  for (const [name, file] of entries) {
-    const entryPath = join(SITE_DIR, 'src/client', file)
-    const result = await Bun.build({
-      entrypoints: [entryPath],
-      minify: true,
-      target: 'browser',
-      format: 'esm',
-      splitting: false,
-      sourcemap: 'none',
-    })
-    if (!result.success || !result.outputs[0]) {
-      throw new Error(
-        `JS build failed for ${name}: ${result.logs.map((l) => l.message).join('\n')}`
-      )
+  const entryOutputs = result.outputs.filter((o) => o.kind === 'entry-point')
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i]
+    const out = entryOutputs[i]
+    if (!entry || !out) {
+      throw new Error(`Missing JS build output for ${entry?.[0] ?? i}`)
     }
-    const jsText = await result.outputs[0].text()
-    const hash = shortHash(jsText)
-    const fileName = `${name}.${hash}.js`
-    writeFileSync(join(ASSETS_DIR, fileName), jsText, 'utf8')
-    outMap[name] = `/assets/${fileName}`
+    const baseName = out.path.split('/').pop() ?? ''
+    outMap[entry[0]] = `/assets/${baseName}`
   }
   return outMap
 }

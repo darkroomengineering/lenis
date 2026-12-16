@@ -18,7 +18,7 @@
       width: 100%;
       overflow: hidden;
       background-color: var(--color-pink);
-      transition: transform 1500ms var(--ease-out-expo) 1500ms;
+      transition: transform 1100ms var(--ease-out-expo) 850ms;
     }
 
     .home-intro.is-loaded {
@@ -31,7 +31,7 @@
       justify-content: space-between;
       height: 100%;
       padding: calc(30 * var(--vw)) calc(32 * var(--vw));
-      transition: transform 1500ms var(--ease-out-expo) 1500ms;
+      transition: transform 1100ms var(--ease-out-expo) 850ms;
     }
 
     .home-intro.is-loaded .home-intro__inner {
@@ -44,13 +44,12 @@
 
     .home-intro.is-loaded path {
       transform: translateY(0);
-      transition: transform 1500ms var(--ease-out-expo)
-        calc(var(--index) * 75ms);
+      transition: transform 900ms var(--ease-out-expo) calc(var(--index) * 55ms);
     }
 
     .home-intro__ei.is-out {
       transform: translateY(-100%);
-      transition: transform 1500ms var(--ease-out-expo);
+      transition: transform 1100ms var(--ease-out-expo);
     }
   }
 

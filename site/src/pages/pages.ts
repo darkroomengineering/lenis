@@ -339,7 +339,7 @@ export function renderPrivacyPage(opts: { cssHref: string; jsHref: string }): {
     [
       'Who we are',
       [
-        'Lenis is an open-source project by darkroom.engineering. For anything about your data, email <a class="link" href="mailto:clement@lenis.dev">clement@lenis.dev</a>.',
+        'Lenis is an open-source project by darkroom.engineering. For anything about your data, email clement@lenis.dev.',
       ],
     ],
     [
@@ -382,7 +382,7 @@ export function renderPrivacyPage(opts: { cssHref: string; jsHref: string }): {
     [
       'Your rights',
       [
-        'You can ask to see, correct or delete your data, or object to how we use it, by emailing <a class="link" href="mailto:clement@lenis.dev">clement@lenis.dev</a>. If you\'re in the EU or UK you can also complain to your local data protection authority.',
+        "You can ask to see, correct or delete your data, or object to how we use it, by emailing clement@lenis.dev. If you're in the EU or UK you can also complain to your local data protection authority.",
       ],
     ],
     [
@@ -390,6 +390,12 @@ export function renderPrivacyPage(opts: { cssHref: string; jsHref: string }): {
       ["If this changes we'll update this page and the date at the top."],
     ],
   ]
+
+  const renderPrivacyParagraph = (text: string) =>
+    escapeHtml(text).replaceAll(
+      'clement@lenis.dev',
+      '<a class="link" href="mailto:clement@lenis.dev">clement@lenis.dev</a>'
+    )
 
   const bodyHtml = `
 <div class="dr-layout-grid" style="position:relative;z-index:1">
@@ -401,7 +407,7 @@ export function renderPrivacyPage(opts: { cssHref: string; jsHref: string }): {
     ${sections
       .map(
         ([title, paras]) =>
-          `<section class="privacy-section"><h2 class="h4">${escapeHtml(title)}</h2>${paras.map((p) => `<p>${p}</p>`).join('')}</section>`
+          `<section class="privacy-section"><h2 class="h4">${escapeHtml(title)}</h2>${paras.map((p) => `<p>${renderPrivacyParagraph(p)}</p>`).join('')}</section>`
       )
       .join('')}
   </div>
@@ -423,7 +429,7 @@ export function renderPrivacyPage(opts: { cssHref: string; jsHref: string }): {
 
 Last updated October 6, 2026.
 
-${sections.map(([t, ps]) => `## ${t}\n\n${ps.map((p) => p.replace(/<[^>]+>/g, '')).join('\n\n')}`).join('\n\n')}
+${sections.map(([t, ps]) => `## ${t}\n\n${ps.join('\n\n')}`).join('\n\n')}
 `
 
   return { html, markdown }

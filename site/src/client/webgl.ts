@@ -1002,6 +1002,7 @@ export function mountWebGL(
   }
 
   const gl: WebGL2RenderingContext = rawGl
+  canvas.dataset.gpuBackend = 'webgl2'
   const armEnabled = options?.arm ?? true
 
   const rawParticlesProgram = createProgram(

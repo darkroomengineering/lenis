@@ -1,6 +1,6 @@
 import Snap from '../../../packages/snap/index'
 import { initShell } from './shell'
-import { mountWebGL } from './webgl'
+import { mountHomeGPU } from './webgpu'
 
 const clamp = (min: number, val: number, max: number) =>
   Math.max(min, Math.min(val, max))
@@ -17,7 +17,7 @@ function bootHome(): void {
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
   window.scrollTo(0, 0)
 
-  const shell = initShell({ mountWebGL })
+  const shell = initShell({ mountWebGL: mountHomeGPU })
   const { lenis, webgl, setTheme } = shell
   const ac = new AbortController()
   const { signal } = ac
@@ -60,7 +60,7 @@ function bootHome(): void {
 
     window.setTimeout(() => {
       introEl.classList.add('is-loaded')
-    }, 1000)
+    }, 150)
 
     // Safety fallback in case transitions are interrupted
     window.setTimeout(() => {
@@ -68,7 +68,7 @@ function bootHome(): void {
         revealHero()
         introEl.remove()
       }
-    }, 4500)
+    }, 2800)
   } else {
     introEl?.remove()
     revealHero()

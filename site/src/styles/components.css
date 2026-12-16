@@ -525,6 +525,14 @@
   .site-footer__links {
     display: flex;
     justify-content: space-between;
+    align-items: center;
+  }
+
+  .site-footer__links a,
+  .site-footer__privacy {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
   }
 
   .site-footer__privacy {
@@ -730,11 +738,14 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    gap: 4px;
     padding-block: calc(16 * var(--vw));
   }
 
   .showcase-card__title {
-    display: inline-block;
+    display: block;
+    min-height: 24px;
+    line-height: max(24px, 1.33em);
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -751,10 +762,20 @@
   .showcase-card__credits {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
+    row-gap: 4px;
     color: #8c8c8c;
   }
 
+  .showcase-card__credits > span {
+    display: inline-flex;
+    align-items: center;
+  }
+
   .showcase-card__credits a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
     transition: color 600ms var(--ease-out-expo);
   }
 

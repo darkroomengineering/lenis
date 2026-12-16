@@ -1,11 +1,9 @@
 import Lenis from '../../../packages/core/index'
+import type { GpuController } from './gpu-shared'
 import { addRaf } from './raf'
-import {
-  mountParticlesWebGL,
-  type ParticlesController,
-} from './webgl-particles'
+import { mountParticlesGPU } from './webgpu-particles'
 
-export type WebGLController = ParticlesController
+export type WebGLController = GpuController
 export type WebGLMounter = (
   canvas: HTMLCanvasElement,
   opts?: { arm?: boolean }
@@ -329,7 +327,7 @@ export function initShell(opts?: ShellOptions): ShellContext {
   const canvas = document.getElementById(
     'lenis-webgl'
   ) as HTMLCanvasElement | null
-  const mounter = opts?.mountWebGL ?? mountParticlesWebGL
+  const mounter = opts?.mountWebGL ?? mountParticlesGPU
   const webgl = canvas
     ? mounter(canvas, { arm: canvas.dataset.webglMode === 'arm' })
     : null
