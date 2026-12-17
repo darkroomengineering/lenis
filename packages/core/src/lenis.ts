@@ -417,9 +417,19 @@ export class Lenis {
             ? this.options.anchors
             : undefined
 
-        // hash is URL-encoded (e.g. `#footnote-%E2%80%A0`); decode so it
-        // matches the raw HTML id in scrollTo's getElementById
-        const target = decodeURIComponent(anchorElementUrl.hash)
+        // same order as the browser: the id as written, then the hash
+        // percent-decoded (e.g. `#footnote-%E2%80%A0` for `id="footnote-†"`),
+        // where a `%` that starts no valid sequence stays as it is (`#100%`)
+        const { hash } = anchorElementUrl
+        const target = document.getElementById(hash.slice(1))
+          ? hash
+          : hash.replace(/(?:%[\da-f]{2})+/gi, (sequence) => {
+              try {
+                return decodeURIComponent(sequence)
+              } catch {
+                return sequence
+              }
+            })
 
         this.scrollTo(target, options)
         return
