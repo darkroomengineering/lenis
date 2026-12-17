@@ -3,6 +3,7 @@ import { debounce } from '../../utils/debounce'
 import { Emitter } from '../../utils/emitter'
 import { Axis } from './axis'
 import { GesturesHandler } from './gestures-handler'
+import { getKeyDelta, usesKey } from './keyboard'
 import { clamp } from './maths'
 import { ScrollingBox } from './scrolling-box'
 import type {
@@ -53,6 +54,7 @@ export class Lenis {
   private _rafId: number | null = null
   private _isDragging = false // true while a mouse drag is scrolling (drag option)
   private _isDraggingSelection = false // true while a touch is dragging an iOS selection handle
+  private _pressedNode: Node | null = null // the last element pressed, where keys scroll from when nothing has focus
   // Safari shipped `scrollend` late — where it's missing, Lenis synthesizes one
   // on the native path so consumers get the event everywhere.
   private readonly supportsScrollend = 'onscrollend' in window
@@ -138,6 +140,7 @@ export class Lenis {
     wheel,
     touch,
     drag,
+    keyboard,
     programmatic,
     infinite = false,
     orientation = 'vertical', // vertical, horizontal, both
@@ -215,6 +218,11 @@ export class Lenis {
         lerp: 0.1,
         ...defined(drag), // overwrite default values
       },
+      keyboard: {
+        smooth: false,
+        lerp: 0.1,
+        ...defined(keyboard), // overwrite default values
+      },
       programmatic: {
         lerp: 0.1,
         ...defined(programmatic), // overwrite default values
@@ -260,6 +268,15 @@ export class Lenis {
     ) {
       this.options.drag.duration ??= 1
       this.options.drag.easing ??= defaultEasing
+    }
+
+    // set default duration and easing if not provided
+    if (
+      this.options.keyboard?.duration !== undefined ||
+      this.options.keyboard?.easing !== undefined
+    ) {
+      this.options.keyboard.duration ??= 1
+      this.options.keyboard.easing ??= defaultEasing
     }
 
     this.scrollingBox = new ScrollingBox(
@@ -321,6 +338,16 @@ export class Lenis {
       this.onPointerDown as EventListener,
       { signal }
     )
+
+    if (this.options.keyboard.smooth) {
+      // On window whatever the wrapper: the key belongs to the element that
+      // has focus, and its own handlers have to run first
+      window.addEventListener('keydown', this.onKeyDown, { signal })
+      window.addEventListener('pointerdown', this.onPress, {
+        capture: true,
+        signal,
+      })
+    }
 
     // Setup gestures handler
     this.gesturesHandler = new GesturesHandler(eventsTarget as HTMLElement, {
@@ -751,7 +778,67 @@ export class Lenis {
 
   // ─── gesture pipeline ───
 
-  private onGesture = (_data: GestureData) => {
+  private onPress = (event: PointerEvent) => {
+    this._pressedNode = event.target as Node
+  }
+
+  // Turns the keys that scroll a page into gestures, so they go through the
+  // same pipeline as the wheel: nested scrollers, `data-lenis-prevent`,
+  // `lock()` and reduced motion all apply (`keyboard.smooth` option)
+  private onKeyDown = (event: KeyboardEvent) => {
+    // a handler of the page took the key, or it is a shortcut or text input
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey
+    ) {
+      return
+    }
+
+    let composedPath = event.composedPath()
+
+    if (usesKey(composedPath[0], event.key)) return
+
+    // With nothing focused, the browser scrolls from the last element pressed:
+    // a click inside a scroller sends the keys to it
+    if (composedPath[0] === document.body && this._pressedNode?.isConnected) {
+      composedPath = []
+      for (
+        let node: Node | null = this._pressedNode;
+        node;
+        node = node.parentNode ?? (node as ShadowRoot).host ?? null
+      ) {
+        composedPath.push(node)
+      }
+    }
+
+    // the key scrolls another part of the page
+    if (!composedPath.includes(this.rootElement)) return
+
+    // nothing to smooth: the browser scrolls instantly
+    if (this.prefersReducedMotion) return
+
+    // Page Up/Down, Space, Home and End scroll the vertical axis, or the only
+    // axis of a horizontal instance
+    const isHorizontal = this.options.orientation === 'horizontal'
+    const axis = isHorizontal ? this.x : this.y
+    const delta = getKeyDelta(
+      event,
+      (isHorizontal ? this.scrollingBox.width : this.scrollingBox.height) ?? 0,
+      axis.rawTargetScroll,
+      axis.maxScroll
+    )
+    if (!delta) return
+
+    this.onGesture({ ...delta, event, type: 'keyboard' }, composedPath)
+  }
+
+  private onGesture = (
+    _data: GestureData,
+    eventPath = _data.event.composedPath()
+  ) => {
     // return = false -> stop execution
     // return modified data -> modify the data and continue execution
     const data = this.options.onGesture?.(_data, this) ?? _data
@@ -772,6 +859,7 @@ export class Lenis {
     this.isTouch = type === 'touch'
     this.isWheel = type === 'wheel'
     this.isDrag = type === 'drag'
+    const isKeyboard = type === 'keyboard'
 
     // keep zoom feature
     if (event.ctrlKey) return emitGesture(true)
@@ -829,8 +917,7 @@ export class Lenis {
     // unknown-gesture bail-out below: an off-axis gesture (e.g. a horizontal
     // swipe on a vertical page) may be aimed at a nested scroller and has to
     // reach the adoption / native-chaining logic
-    let composedPath = event.composedPath()
-    composedPath = composedPath.slice(0, composedPath.indexOf(this.rootElement)) // remove parents elements
+    const composedPath = eventPath.slice(0, eventPath.indexOf(this.rootElement)) // remove parents elements
 
     const gestureOrientation =
       Math.abs(deltaX) >= Math.abs(deltaY) ? 'horizontal' : 'vertical'
@@ -845,12 +932,14 @@ export class Lenis {
         (gestureOrientation === 'horizontal' &&
           node.hasAttribute?.('data-lenis-prevent-horizontal')) ||
         (this.isTouch && node.hasAttribute?.('data-lenis-prevent-touch')) ||
-        (this.isWheel && node.hasAttribute?.('data-lenis-prevent-wheel'))
+        (this.isWheel && node.hasAttribute?.('data-lenis-prevent-wheel')) ||
+        (isKeyboard && node.hasAttribute?.('data-lenis-prevent-keyboard'))
       )
         return emitGesture(true)
 
       if (
-        this.options.nested.mode !== 'none' &&
+        // a key always stays with the scroller it natively scrolls
+        (this.options.nested.mode !== 'none' || isKeyboard) &&
         isScrollableElement(node, { deltaX, deltaY })
       ) {
         // `nested.mode: 'smooth'` — everything everywhere all at once: adopt the
@@ -864,6 +953,7 @@ export class Lenis {
         if (
           this.options.nested.mode === 'smooth' &&
           !this.isDrag &&
+          !isKeyboard &&
           this.isNestedAdoptable(node)
         ) {
           this.adoptNestedScroller(node, data)
@@ -883,7 +973,8 @@ export class Lenis {
       (this.options.touch.smooth && this.isTouch) ||
       (this.options.wheel.smooth && this.isWheel) ||
       // drag gestures only arrive when enabled, and dragging is inherently smooth
-      this.isDrag
+      this.isDrag ||
+      isKeyboard // keys only arrive with `keyboard.smooth`
 
     // A native touch pan that is already under way can't be stopped: its
     // touchmove events are not cancelable, and on iOS the page follows the
@@ -999,7 +1090,14 @@ export class Lenis {
       duration: this.options.wheel.duration,
       easing: this.options.wheel.easing,
     }
-    const config = this.isWheel ? wheelConfig : pointerConfig
+    const keyboardConfig = {
+      lerp: this.options.keyboard.lerp,
+      duration: this.options.keyboard.duration,
+      easing: this.options.keyboard.easing,
+    }
+    let config: typeof wheelConfig | typeof pointerConfig = pointerConfig
+    if (this.isWheel) config = wheelConfig
+    else if (isKeyboard) config = keyboardConfig
 
     // Drive each axis independently. The isScrollable/isLocked gate above covers
     // the instance; in 2D a non-scrollable axis still has to be skipped here.
@@ -1079,6 +1177,7 @@ export class Lenis {
       wheel: this.options.wheel,
       touch: this.options.touch,
       drag: this.options.drag,
+      keyboard: this.options.keyboard,
       programmatic: this.options.programmatic,
       overscroll: this.options.overscroll,
       nested: this.options.nested,
