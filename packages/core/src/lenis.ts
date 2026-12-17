@@ -2,6 +2,7 @@ import { version } from '../../../package.json'
 import { Animate } from './animate'
 import { Dimensions } from './dimensions'
 import { Emitter } from './emitter'
+import { getKeyDelta, usesKey } from './keyboard'
 import { clamp, modulo } from './maths'
 import type {
   LenisEvent,
@@ -41,6 +42,7 @@ export class Lenis {
   private _resetVelocityTimeout: ReturnType<typeof setTimeout> | null = null
   private _rafId: number | null = null
   private _isDraggingSelection = false // true while a touch is dragging an iOS selection handle
+  private _pressedNode: Node | null = null // the last element pressed, where keys scroll from when nothing has focus
   // Instances adopted via `allowNestedScroll: 'smooth'`, advanced by this instance's raf
   private readonly nestedInstances = new Set<Lenis>()
   private _nestedSweepFrame = 0 // frame counter gating the disconnect sweep
@@ -151,6 +153,7 @@ export class Lenis {
     naiveDimensions = __experimental__naiveDimensions,
     stopInertiaOnNavigate = false,
     respectReducedMotion = true,
+    smoothKeyboard = false,
   }: LenisOptions = {}) {
     // Set version (deprecated)
     window.lenisVersion = version
@@ -211,6 +214,7 @@ export class Lenis {
       naiveDimensions,
       stopInertiaOnNavigate,
       respectReducedMotion,
+      smoothKeyboard,
     }
 
     // Setup dimensions instance
@@ -247,6 +251,13 @@ export class Lenis {
       wheelMultiplier,
     })
     this.virtualScroll.on('scroll', this.onVirtualScroll)
+
+    if (this.options.smoothKeyboard) {
+      // On window whatever the wrapper: the key belongs to the element that
+      // has focus, and its own handlers have to run first
+      window.addEventListener('keydown', this.onKeyDown)
+      window.addEventListener('pointerdown', this.onPress, { capture: true })
+    }
 
     if (this.options.autoToggle) {
       this.checkOverflow()
@@ -292,6 +303,11 @@ export class Lenis {
         'click',
         this.onClick as EventListener
       )
+    }
+
+    if (this.options.smoothKeyboard) {
+      window.removeEventListener('keydown', this.onKeyDown)
+      window.removeEventListener('pointerdown', this.onPress, { capture: true })
     }
 
     if (this.options.autoToggle) {
@@ -446,6 +462,59 @@ export class Lenis {
     }
   }
 
+  private onPress = (event: PointerEvent) => {
+    this._pressedNode = event.target as Node
+  }
+
+  // Turns the keys that scroll a page into the deltas a wheel would send, so
+  // they go through the same path: nested scrollers, `data-lenis-prevent`,
+  // `stop()`, `lock()` and lenis/snap all apply (`smoothKeyboard` option)
+  private onKeyDown = (event: KeyboardEvent) => {
+    // a handler of the page took the key, or it is a shortcut or text input
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey
+    ) {
+      return
+    }
+
+    let composedPath = event.composedPath()
+
+    if (usesKey(composedPath[0], event.key)) return
+
+    // With nothing focused, the browser scrolls from the last element pressed:
+    // a click inside a scroller sends the keys to it
+    if (composedPath[0] === document.body && this._pressedNode?.isConnected) {
+      composedPath = []
+      for (
+        let node: Node | null = this._pressedNode;
+        node;
+        node = node.parentNode ?? (node as ShadowRoot).host ?? null
+      ) {
+        composedPath.push(node)
+      }
+    }
+
+    // the key scrolls another part of the page
+    if (!composedPath.includes(this.rootElement)) return
+
+    // nothing to smooth: the browser scrolls instantly
+    if (this.prefersReducedMotion) return
+
+    const delta = getKeyDelta(
+      event,
+      this.isHorizontal ? this.dimensions.width : this.dimensions.height,
+      this.targetScroll,
+      this.limit
+    )
+    if (!delta) return
+
+    this.onVirtualScroll({ ...delta, event }, composedPath)
+  }
+
   // iOS renders text-selection handles at the start and end points of the
   // selection. A touch starting within a handle-sized radius of either point is
   // the user grabbing a handle, not scrolling.
@@ -474,7 +543,10 @@ export class Lenis {
     return nearStart || nearEnd
   }
 
-  private onVirtualScroll = (data: VirtualScrollData) => {
+  private onVirtualScroll = (
+    data: VirtualScrollData,
+    eventPath = data.event.composedPath()
+  ) => {
     if (
       typeof this.options.virtualScroll === 'function' &&
       this.options.virtualScroll(data) === false
@@ -492,6 +564,7 @@ export class Lenis {
 
     const isTouch = event.type.includes('touch')
     const isWheel = event.type.includes('wheel')
+    const isKeyboard = event.type === 'keydown'
 
     // If the touch grabbed an iOS text-selection handle, let the OS adjust the
     // selection instead of scrolling. Latched on touchstart, held until touchend.
@@ -561,8 +634,7 @@ export class Lenis {
     }
 
     // catch if scrolling on nested scroll elements
-    let composedPath = event.composedPath()
-    composedPath = composedPath.slice(0, composedPath.indexOf(this.rootElement)) // remove parents elements
+    const composedPath = eventPath.slice(0, eventPath.indexOf(this.rootElement)) // remove parents elements
 
     const prevent = this.options.prevent
 
@@ -574,13 +646,15 @@ export class Lenis {
       (gestureOrientation === 'horizontal' &&
         node.hasAttribute?.('data-lenis-prevent-horizontal')) ||
       (isTouch && node.hasAttribute?.('data-lenis-prevent-touch')) ||
-      (isWheel && node.hasAttribute?.('data-lenis-prevent-wheel'))
+      (isWheel && node.hasAttribute?.('data-lenis-prevent-wheel')) ||
+      (isKeyboard && node.hasAttribute?.('data-lenis-prevent-keyboard'))
 
     const nestedNode = composedPath.find(
       (node) =>
         node instanceof HTMLElement &&
         (isPrevented(node) ||
-          (this.options.allowNestedScroll &&
+          // a key always stays with the scroller it natively scrolls
+          ((this.options.allowNestedScroll || isKeyboard) &&
             this.hasNestedScroll(node, {
               deltaX,
               deltaY,
@@ -614,7 +688,8 @@ export class Lenis {
 
     const isSmooth =
       (this.options.syncTouch && isTouch) ||
-      (this.options.smoothWheel && isWheel)
+      (this.options.smoothWheel && isWheel) ||
+      isKeyboard // keys only get here with `smoothKeyboard`
 
     // A native touch pan that is already under way can't be stopped: its
     // touchmove events are not cancelable, and on iOS the page follows the
@@ -1207,6 +1282,7 @@ export class Lenis {
       allowNestedScroll: this.options.allowNestedScroll,
       naiveDimensions: this.options.naiveDimensions,
       respectReducedMotion: this.options.respectReducedMotion,
+      smoothKeyboard: this.options.smoothKeyboard,
       // page-level concerns stay on the instance the user created
       infinite: false,
       anchors: false,
