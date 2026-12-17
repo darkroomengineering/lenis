@@ -106,10 +106,10 @@ export class Lenis {
    */
   animatedScroll: number
 
-  // These are instanciated here as they don't need information from the options
+  // These are instantiated here as they don't need information from the options
   private readonly animate = new Animate()
   private readonly emitter = new Emitter()
-  // These are instanciated in the constructor as they need information from the options
+  // These are instantiated in the constructor as they need information from the options
   readonly dimensions: Dimensions // This is not private because it's used in the Snap class
   private readonly virtualScroll: VirtualScroll
 

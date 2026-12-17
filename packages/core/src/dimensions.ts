@@ -15,7 +15,7 @@ export class Dimensions {
   scrollHeight = 0
   scrollWidth = 0
 
-  // These are instanciated in the constructor as they need information from the options
+  // These are instantiated in the constructor as they need information from the options
   private debouncedResize?: (...args: unknown[]) => void
   private wrapperResizeObserver?: ResizeObserver
   private contentResizeObserver?: ResizeObserver
