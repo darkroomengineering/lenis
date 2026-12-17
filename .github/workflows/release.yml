@@ -43,7 +43,7 @@ jobs:
       # Restrict outbound network from the runner so a compromised dep can't exfiltrate.
       # Start in `audit` mode; tighten to `block` after observing allowed endpoints.
       - name: Harden runner
-        uses: step-security/harden-runner@a5ad31d6a139d249332a2605b85202e8c0b78450 # v2.19.1
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
           disable-sudo: true
