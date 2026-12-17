@@ -36,35 +36,42 @@ function setup(id: string, href: string) {
   return link
 }
 
-test('anchor with a raw % in the hash does not throw and scrolls', async () => {
-  const link = setup('100%', '#100%')
-  const errors: string[] = []
-  const onError = (event: ErrorEvent) => errors.push(event.message)
-  window.addEventListener('error', onError)
-  let completed = false
-  lenis = new Lenis({
-    autoRaf: true,
-    anchors: { immediate: true, onComplete: () => (completed = true) },
-  })
+// each id resolves natively, so `onComplete` is what shows that Lenis found it
+test.for([
+  { name: 'a raw %', id: '100%', href: '#100%' },
+  { name: 'a truncated sequence', id: 'a%2', href: '#a%2' },
+  {
+    name: 'an encoded special character',
+    id: 'footnote-†',
+    href: '#footnote-%E2%80%A0',
+  },
+  {
+    name: 'a raw % next to a special character',
+    id: '50%-café',
+    href: '#50%-café',
+  },
+  { name: 'a sequence that is part of the id', id: 'a%20b', href: '#a%20b' },
+])(
+  'anchor to an id with $name scrolls without throwing',
+  async ({ id, href }) => {
+    const link = setup(id, href)
+    const errors: string[] = []
+    const onError = (event: ErrorEvent) => errors.push(event.message)
+    window.addEventListener('error', onError)
+    let completed = false
+    lenis = new Lenis({
+      autoRaf: true,
+      anchors: { immediate: true, onComplete: () => (completed = true) },
+    })
 
-  link.click()
+    try {
+      link.click()
 
-  await expect.poll(() => completed, { timeout: 3000 }).toBe(true)
-  window.removeEventListener('error', onError)
-  expect(errors).toEqual([])
-  await expect.poll(() => window.scrollY, { timeout: 3000 }).toBe(2000)
-})
-
-test('anchor with an encoded special-char hash still resolves', async () => {
-  const link = setup('footnote-†', '#footnote-%E2%80%A0')
-  let completed = false
-  lenis = new Lenis({
-    autoRaf: true,
-    anchors: { immediate: true, onComplete: () => (completed = true) },
-  })
-
-  link.click()
-
-  await expect.poll(() => completed, { timeout: 3000 }).toBe(true)
-  await expect.poll(() => window.scrollY, { timeout: 3000 }).toBe(2000)
-})
+      await expect.poll(() => completed, { timeout: 3000 }).toBe(true)
+      expect(errors).toEqual([])
+      await expect.poll(() => window.scrollY, { timeout: 3000 }).toBe(2000)
+    } finally {
+      window.removeEventListener('error', onError)
+    }
+  }
+)
