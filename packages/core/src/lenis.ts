@@ -419,7 +419,13 @@ export class Lenis {
 
         // hash is URL-encoded (e.g. `#footnote-%E2%80%A0`); decode so it
         // matches the raw HTML id in scrollTo's getElementById
-        const target = decodeURIComponent(anchorElementUrl.hash)
+        let target = anchorElementUrl.hash
+        try {
+          target = decodeURIComponent(target)
+        } catch {
+          // raw `%` in the id (e.g. `#100%`): keep the hash as written,
+          // getElementById matches it literally
+        }
 
         this.scrollTo(target, options)
         return
