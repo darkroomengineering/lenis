@@ -45,8 +45,8 @@ export type EventCallback = ScrollCallback | GestureCallback
 export type GestureData = {
   deltaX: number
   deltaY: number
-  event: WheelEvent | TouchEvent | PointerEvent
-  type: 'wheel' | 'touch' | 'drag'
+  event: WheelEvent | TouchEvent | PointerEvent | KeyboardEvent
+  type: 'wheel' | 'touch' | 'drag' | 'keyboard'
   /**
    * Set on the `'gesture'` event: `true` when the instance let this gesture
    * through untouched — aimed at a nested scroller or `data-lenis-prevent`
@@ -149,6 +149,15 @@ export interface TouchOptions {
   }
 }
 
+export interface KeyboardOptions {
+  /** Smooth the scroll initiated by the keyboard (arrows, Page Up/Down, Space, Home, End) @default false */
+  smooth?: boolean
+  /** Linear interpolation intensity (0-1) @default 0.1 */
+  lerp?: number
+  duration?: number
+  easing?: EasingFunction
+}
+
 export interface DragOptions {
   /** Enable scroll-by-dragging with the mouse (grab the page like a touch surface) @default false */
   enabled?: boolean
@@ -228,6 +237,11 @@ export type LenisOptions = {
    * surface. Off by default; enable with `drag: { enabled: true }`.
    */
   drag?: DragOptions
+  /**
+   * Keyboard scroll options. Off by default; enable with
+   * `keyboard: { smooth: true }`.
+   */
+  keyboard?: KeyboardOptions
   /**
    * Default animation for programmatic scrolls (`scrollTo`, anchors) — the
    * same shape as the per-call `scrollTo` options `lerp` / `duration` /

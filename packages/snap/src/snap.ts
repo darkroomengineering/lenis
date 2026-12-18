@@ -18,11 +18,14 @@ import { uid } from './uid'
 
 // TODO:
 // - fix wheel scrolling after limits (see console scroll to)
-// - arrow, spacebar
 
 type RequiredPick<T, F extends keyof T> = Omit<T, F> & Required<Pick<T, F>>
 
 const RELEASE_EVENTS = new Set(['touchend', 'pointerup', 'pointercancel'])
+
+/** Wheel ticks and key presses: input that comes in steps, with no release. */
+const isSteppedGesture = (e: GestureData) =>
+  e.type === 'wheel' || e.type === 'keyboard'
 
 const DEFAULT_DISTANCE_THRESHOLD: SnapThreshold = '50%'
 
@@ -489,7 +492,7 @@ export class Snap {
     if (this.isStopped) return false
     // touch / drag: snap only on release — never while the finger / pointer
     // is held (a mid-gesture pause must not kick off a snap)
-    if (e.type !== 'wheel' && !RELEASE_EVENTS.has(e.event.type)) return false
+    if (!(isSteppedGesture(e) || RELEASE_EVENTS.has(e.event.type))) return false
     // Lenis locked (locked snap in flight, or a manual `lenis.lock()`) ⇒
     // core swallows gestures, so acting on them here would act on ghost
     // input — a flick mid-snap can't kick off a competing snap.
@@ -538,10 +541,11 @@ export class Snap {
         }
       }
     }
-    // Wheel has no end event: the debounce is what tells us the gesture is
-    // over. Touch / drag end explicitly (touchend / pointerup) — and core has
-    // already folded the release fling into targetScroll — so snap right there.
-    if (e.type === 'wheel') {
+    // Wheel and keyboard have no end event: the debounce is what tells us the
+    // gesture is over. Touch / drag end explicitly (touchend / pointerup) — and
+    // core has already folded the release fling into targetScroll — so snap
+    // right there.
+    if (isSteppedGesture(e)) {
       this.onSnapDebounced(e)
     } else {
       this.onSnapDebounced.cancel()

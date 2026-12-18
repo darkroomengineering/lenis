@@ -213,9 +213,9 @@ Mouse drag as a first-class input — grab the page and fling it, like a touch s
 
 `nested: { mode: 'smooth', filter }` (opt-in at launch) — a gesture landing on a nested scrollable element creates (and caches) a Lenis instance on it and hands the in-flight gesture over, so every scrollable surface inherits the feel from the very first wheel tick; recursion falls out naturally since children run the same config. Children are advanced by the parent's raf (no own loop — the leak-prevention backbone) and swept on disconnect. Replaces `allowNestedScroll` (`true` → the default `'native'`; `false` → `{ mode: 'none' }`). **Full design + step-by-step plan: [`NESTED-PLAN.md`](./NESTED-PLAN.md).**
 
-### ⏳ Keyboard controls
+### ✅ Keyboard controls
 
-Route arrow/page/space/home/end through `scrollTo` so keyboard scrolling is smooth like every other input (today it goes native and bypasses smoothing). Must never hijack keys while focus is in an input, and respects `prefers-reduced-motion` for free via `scrollAxisTo`. With drag this completes "one scroll pipeline for every input".
+`keyboard: { smooth, lerp, duration, easing }` (opt-in) routes arrow/page/space/home/end through the gesture pipeline as `type: 'keyboard'` gestures, so keyboard scrolling is smooth like every other input and axis routing, nested scrollers, `data-lenis-prevent` and `lock()` apply for free. Keys are never taken while focus is in an input, with a shortcut modifier, after the page called `preventDefault()`, or under `prefers-reduced-motion`. With drag this completes "one scroll pipeline for every input".
 
 ### ⏳ `lenis/slider` package
 
