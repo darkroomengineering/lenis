@@ -31,7 +31,7 @@ export class Animate {
   to = 0
   currentTime = 0
 
-  // These are instanciated in the fromTo method
+  // These are instantiated in the fromTo method
   lerp?: number
   duration?: number
   easing?: EasingFunction
