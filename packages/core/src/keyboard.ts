@@ -3,17 +3,31 @@
 const LINE = 40
 const PAGE = 0.875
 
+// Inputs that only use Space: arrows and page keys scroll the page from them
+const PRESSABLE_INPUTS = new Set([
+  'button',
+  'checkbox',
+  'image',
+  'reset',
+  'submit',
+])
+
 /** Whether the focused element uses the key itself instead of scrolling. */
 export function usesKey(element: EventTarget | undefined, key: string) {
   if (!(element instanceof HTMLElement)) return false
-  if (
+
+  const isPressable =
+    element.matches('button, summary') ||
+    (element instanceof HTMLInputElement && PRESSABLE_INPUTS.has(element.type))
+  if (isPressable) return key === ' '
+
+  return (
     element.isContentEditable ||
-    element.matches('input, textarea, select, video, audio, embed, object')
-  ) {
-    return true
-  }
-  // Space presses these
-  return key === ' ' && element.matches('button, summary')
+    element.matches('input, textarea, select, video, audio, embed, object') ||
+    // A closed shadow root hides the element that has focus inside it, which
+    // may be a text field: its host keeps every key
+    (element.localName.includes('-') && !element.shadowRoot)
+  )
 }
 
 /**

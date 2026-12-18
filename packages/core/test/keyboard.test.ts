@@ -192,6 +192,75 @@ test('Space presses a button, an arrow on a button scrolls', () => {
   expect(press(' ', link).defaultPrevented).toBe(true)
 })
 
+test('an input that Space presses scrolls with the other keys', () => {
+  const lenis = createLenis()
+  const checkbox = add('input')
+  checkbox.type = 'checkbox'
+  const submit = add('input')
+  submit.type = 'submit'
+  const radio = add('input')
+  radio.type = 'radio'
+
+  expect(press(' ', checkbox).defaultPrevented).toBe(false)
+  expect(press(' ', submit).defaultPrevented).toBe(false)
+  // arrows move between the radios of a group
+  expect(press('ArrowDown', radio).defaultPrevented).toBe(false)
+  expect(lenis.targetScroll).toBe(0)
+
+  expect(press('ArrowDown', checkbox).defaultPrevented).toBe(true)
+  expect(press('ArrowDown', submit).defaultPrevented).toBe(true)
+  expect(lenis.targetScroll).toBe(80)
+})
+
+test('a field inside a shadow root keeps its keys, open or closed', () => {
+  const lenis = createLenis()
+
+  for (const mode of ['open', 'closed'] as const) {
+    const host = add(`keyboard-test-${mode}` as 'div')
+    const input = document.createElement('input')
+    host.attachShadow({ mode }).append(input)
+
+    // what a closed root shows the page: the event comes from the host
+    for (const key of ['ArrowDown', ' ', 'Home']) {
+      expect(press(key, input).defaultPrevented).toBe(false)
+    }
+  }
+  expect(lenis.targetScroll).toBe(0)
+})
+
+test('a listener added to window after Lenis handles its key first', () => {
+  const lenis = createLenis()
+  // a slider that owns the down arrow
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'ArrowDown') event.preventDefault()
+  }
+  window.addEventListener('keydown', onKeyDown)
+
+  press('ArrowDown')
+  expect(lenis.targetScroll).toBe(0)
+  // the keys it leaves alone still scroll
+  press('PageDown')
+  expect(lenis.targetScroll).toBe(window.innerHeight * 0.875)
+
+  window.removeEventListener('keydown', onKeyDown)
+})
+
+test('infinite: Home and End stay within the lap the scroll is on', () => {
+  const lenis = createLenis({ infinite: true })
+  const { limit } = lenis
+
+  // a scroll in flight, more than two laps in
+  lenis.scrollTo(limit * 2 + 500, { programmatic: false })
+  expect(lenis.targetScroll).toBe(limit * 2 + 500)
+
+  press('Home')
+  expect(lenis.targetScroll).toBe(limit * 2)
+
+  lenis.scrollTo(limit * 2 + 500, { programmatic: false })
+  press('End')
+  expect(lenis.targetScroll).toBe(limit * 3)
+})
+
 test('a focused nested scroller keeps its keys until it reaches its end', () => {
   const lenis = createLenis()
   scroller.tabIndex = 0
