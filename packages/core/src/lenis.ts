@@ -415,13 +415,16 @@ export class Lenis {
   private onClick = (event: PointerEvent | MouseEvent) => {
     const path = event.composedPath()
 
-    // filter anchor elements (elements with a valid href attribute)
-    const linkElements = path.filter(
-      (node) => node instanceof HTMLAnchorElement && node.href
-    ) as HTMLAnchorElement[]
-    const linkElementsUrls = linkElements.map(
-      (element) => new URL(element.href)
-    )
+    // urls of the anchor elements in the path. An href the URL parser rejects
+    // (`href="http://"`) is returned as written, and `new URL` throws on it
+    const linkElementsUrls = path.flatMap((node) => {
+      if (!(node instanceof HTMLAnchorElement && node.href)) return []
+      try {
+        return [new URL(node.href)]
+      } catch {
+        return []
+      }
+    })
 
     const currentUrl = new URL(window.location.href)
 
