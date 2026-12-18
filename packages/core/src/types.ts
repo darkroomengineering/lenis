@@ -243,6 +243,11 @@ export type LenisOptions = {
    * @default true
    */
   respectReducedMotion?: boolean
+  /**
+   * If `true`, a native scroll during a Lenis animation (scrollbar drag, keyboard, middle-click autoscroll, find in page, `window.scrollTo`...) stops the animation instead of being overwritten by it. Scrolls are not cancelled while Lenis is locked (`lock: true` or `lock()`)
+   * @default false
+   */
+  cancelOnNativeScroll?: boolean
 }
 
 declare global {
