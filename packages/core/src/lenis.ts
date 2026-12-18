@@ -54,7 +54,7 @@ export class Lenis {
   private _rafId: number | null = null
   private _isDragging = false // true while a mouse drag is scrolling (drag option)
   private _isDraggingSelection = false // true while a touch is dragging an iOS selection handle
-  private _pressedNode: Node | null = null // the last element pressed, where keys scroll from when nothing has focus
+  private _pressedNode: WeakRef<Node> | null = null // the last element pressed, where keys scroll from when nothing has focus
   // Safari shipped `scrollend` late — where it's missing, Lenis synthesizes one
   // on the native path so consumers get the event everywhere.
   private readonly supportsScrollend = 'onscrollend' in window
@@ -343,6 +343,10 @@ export class Lenis {
       // On window whatever the wrapper: the key belongs to the element that
       // has focus, and its own handlers have to run first
       window.addEventListener('keydown', this.onKeyDown, { signal })
+      window.addEventListener('keydown', this.onKeyDownCapture, {
+        capture: true,
+        signal,
+      })
       window.addEventListener('pointerdown', this.onPress, {
         capture: true,
         signal,
@@ -779,7 +783,19 @@ export class Lenis {
   // ─── gesture pipeline ───
 
   private onPress = (event: PointerEvent) => {
-    this._pressedNode = event.target as Node
+    if (event.target instanceof Node) {
+      this._pressedNode = new WeakRef(event.target)
+    }
+  }
+
+  // Runs before every other listener of the key, to move `onKeyDown` behind
+  // the ones the page has added to window since: a page that handles a key
+  // there has to be able to `preventDefault()` it first
+  private onKeyDownCapture = () => {
+    window.removeEventListener('keydown', this.onKeyDown)
+    window.addEventListener('keydown', this.onKeyDown, {
+      signal: this.abortController.signal,
+    })
   }
 
   // Turns the keys that scroll a page into gestures, so they go through the
@@ -803,10 +819,11 @@ export class Lenis {
 
     // With nothing focused, the browser scrolls from the last element pressed:
     // a click inside a scroller sends the keys to it
-    if (composedPath[0] === document.body && this._pressedNode?.isConnected) {
+    const pressedNode = this._pressedNode?.deref()
+    if (composedPath[0] === document.body && pressedNode?.isConnected) {
       composedPath = []
       for (
-        let node: Node | null = this._pressedNode;
+        let node: Node | null = pressedNode;
         node;
         node = node.parentNode ?? (node as ShadowRoot).host ?? null
       ) {
@@ -827,7 +844,7 @@ export class Lenis {
     const delta = getKeyDelta(
       event,
       (isHorizontal ? this.scrollingBox.width : this.scrollingBox.height) ?? 0,
-      axis.rawTargetScroll,
+      axis.targetScroll, // wrapped to the lap the scroll is on when `infinite`
       axis.maxScroll
     )
     if (!delta) return
