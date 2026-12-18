@@ -1252,13 +1252,16 @@ export class Lenis {
   private onClick = (event: PointerEvent | MouseEvent) => {
     const path = event.composedPath()
 
-    // filter anchor elements (elements with a valid href attribute)
-    const linkElements = path.filter(
-      (node) => node instanceof HTMLAnchorElement && node.href
-    ) as HTMLAnchorElement[]
-    const linkElementsUrls = linkElements.map(
-      (element) => new URL(element.href)
-    )
+    // urls of the anchor elements in the path. An href the URL parser rejects
+    // (`href="http://"`) is returned as written, and `new URL` throws on it
+    const linkElementsUrls = path.flatMap((node) => {
+      if (!(node instanceof HTMLAnchorElement && node.href)) return []
+      try {
+        return [new URL(node.href)]
+      } catch {
+        return []
+      }
+    })
 
     const currentUrl = new URL(window.location.href)
 
@@ -1276,9 +1279,19 @@ export class Lenis {
             ? this.options.anchors
             : undefined
 
-        // hash is URL-encoded (e.g. `#footnote-%E2%80%A0`); decode so it
-        // matches the raw HTML id in scrollTo's getElementById
-        const target = decodeURIComponent(anchorElementUrl.hash)
+        // same order as the browser: the id as written, then the hash
+        // percent-decoded (e.g. `#footnote-%E2%80%A0` for `id="footnote-†"`),
+        // where a `%` that starts no valid sequence stays as it is (`#100%`)
+        const { hash } = anchorElementUrl
+        const target = document.getElementById(hash.slice(1))
+          ? hash
+          : hash.replace(/(?:%[\da-f]{2})+/gi, (sequence) => {
+              try {
+                return decodeURIComponent(sequence)
+              } catch {
+                return sequence
+              }
+            })
 
         this.scrollTo(target, options)
         return
