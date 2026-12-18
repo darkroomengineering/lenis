@@ -278,7 +278,10 @@ export class Snap {
       return
 
     let { scroll, isHorizontal } = this.lenis
-    const delta = isHorizontal ? e.deltaX : e.deltaY
+    let delta = isHorizontal ? e.deltaX : e.deltaY
+    // A key scrolls up to a page at once (`smoothKeyboard`): looking that far
+    // ahead would skip a snap point, so only its direction counts
+    if (e.event.type === 'keydown') delta = Math.sign(delta)
     scroll = Math.ceil(this.lenis.scroll + delta)
 
     const snaps = this.computeSnaps()

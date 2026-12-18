@@ -40,7 +40,7 @@ export type VirtualScrollCallback = (data: VirtualScrollData) => void
 export type VirtualScrollData = {
   deltaX: number
   deltaY: number
-  event: WheelEvent | TouchEvent
+  event: WheelEvent | TouchEvent | KeyboardEvent
 }
 
 export type Orientation = 'vertical' | 'horizontal'
@@ -243,6 +243,11 @@ export type LenisOptions = {
    * @default true
    */
   respectReducedMotion?: boolean
+  /**
+   * Smooth the scroll initiated by the keyboard (arrows, Page Up/Down, Space, Home, End)
+   * @default false
+   */
+  smoothKeyboard?: boolean
 }
 
 declare global {
