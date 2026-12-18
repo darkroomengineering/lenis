@@ -75,3 +75,41 @@ test.for([
     }
   }
 )
+
+// for an href the URL parser rejects, `href` returns the attribute as written
+test.for(['http://', '//', 'http://[::1', 'https://:99999/'])(
+  'a click on a link to %s does not throw',
+  async (href) => {
+    const link = setup('target', href)
+    link.addEventListener('click', (event) => event.preventDefault())
+    const errors: string[] = []
+    const onError = (event: ErrorEvent) => errors.push(event.message)
+    window.addEventListener('error', onError)
+    lenis = new Lenis({ anchors: true, stopInertiaOnNavigate: true })
+
+    try {
+      link.click()
+
+      expect(errors).toEqual([])
+    } finally {
+      window.removeEventListener('error', onError)
+    }
+  }
+)
+
+test('an unparseable link around an anchor link leaves the anchor working', async () => {
+  const link = setup('target', '#target')
+  const outer = document.createElement('a')
+  outer.setAttribute('href', 'http://')
+  link.before(outer)
+  outer.append(link)
+  let completed = false
+  lenis = new Lenis({
+    autoRaf: true,
+    anchors: { immediate: true, onComplete: () => (completed = true) },
+  })
+
+  link.click()
+
+  await expect.poll(() => completed, { timeout: 3000 }).toBe(true)
+})
