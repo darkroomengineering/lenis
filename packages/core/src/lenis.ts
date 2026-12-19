@@ -422,7 +422,8 @@ export class Lenis {
     // (`href="http://"`) is returned as written, and `new URL` throws on it
     const linkElementsUrls = path.flatMap((node) => {
       if (!(node instanceof HTMLAnchorElement && node.href)) return []
-      if (node.target && node.target !== '_self') return []
+      // `_top` and `_parent` are this page too, unless it is in an iframe
+      if (!/^(_self|_top|_parent)?$/i.test(node.target)) return []
       if (node.hasAttribute('download')) return []
       try {
         return [new URL(node.href)]

@@ -147,6 +147,9 @@ test.for([
   { name: 'target', value: '_blank', scrolls: false },
   { name: 'download', value: '', scrolls: false },
   { name: 'target', value: '_self', scrolls: true },
+  { name: 'target', value: '_SELF', scrolls: true },
+  { name: 'target', value: '_top', scrolls: true },
+  { name: 'target', value: '_parent', scrolls: true },
 ])(
   'a click on an anchor link with $name="$value" scrolls: $scrolls',
   ({ name, value, scrolls }) => {
