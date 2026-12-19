@@ -1250,12 +1250,17 @@ export class Lenis {
   }
 
   private onClick = (event: PointerEvent | MouseEvent) => {
+    // the browser opens or downloads the link, this page stays where it is
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+
     const path = event.composedPath()
 
     // urls of the anchor elements in the path. An href the URL parser rejects
     // (`href="http://"`) is returned as written, and `new URL` throws on it
     const linkElementsUrls = path.flatMap((node) => {
       if (!(node instanceof HTMLAnchorElement && node.href)) return []
+      if (node.target && node.target !== '_self') return []
+      if (node.hasAttribute('download')) return []
       try {
         return [new URL(node.href)]
       } catch {
