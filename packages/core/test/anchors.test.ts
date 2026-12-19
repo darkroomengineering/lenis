@@ -113,3 +113,49 @@ test('an unparseable link around an anchor link leaves the anchor working', asyn
 
   await expect.poll(() => completed, { timeout: 3000 }).toBe(true)
 })
+
+// Firefox can still jump to the hash of an earlier test, so `onComplete` is
+// what shows whether Lenis scrolled
+function scrollsOnClick(link: HTMLAnchorElement, init?: MouseEventInit) {
+  let completed = false
+  lenis = new Lenis({
+    anchors: { immediate: true, onComplete: () => (completed = true) },
+  })
+  // no tab or download opens
+  link.addEventListener('click', (event) => event.preventDefault())
+  link.dispatchEvent(
+    new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      ...init,
+    })
+  )
+  return completed
+}
+
+test.for(['metaKey', 'ctrlKey', 'shiftKey', 'altKey'])(
+  'a click with %s on an anchor link does not scroll',
+  (key) => {
+    const link = setup('target', '#target')
+
+    expect(scrollsOnClick(link, { [key]: true })).toBe(false)
+  }
+)
+
+test.for([
+  { name: 'target', value: '_blank', scrolls: false },
+  { name: 'download', value: '', scrolls: false },
+  { name: 'target', value: '_self', scrolls: true },
+  { name: 'target', value: '_SELF', scrolls: true },
+  { name: 'target', value: '_top', scrolls: true },
+  { name: 'target', value: '_parent', scrolls: true },
+])(
+  'a click on an anchor link with $name="$value" scrolls: $scrolls',
+  ({ name, value, scrolls }) => {
+    const link = setup('target', '#target')
+    link.setAttribute(name, value)
+
+    expect(scrollsOnClick(link)).toBe(scrolls)
+  }
+)
