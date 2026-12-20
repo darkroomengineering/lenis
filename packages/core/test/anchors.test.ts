@@ -162,3 +162,12 @@ test.for([
 
   expect(scrollsOnClick(link)).toBe(scrolls)
 })
+
+test('a click on an anchor link with another query string does not scroll', () => {
+  const url = new URL(window.location.href)
+  url.searchParams.set('page', '2')
+  url.hash = 'target'
+  const link = setup('target', url.href)
+
+  expect(scrollsOnClick(link)).toBe(false)
+})
