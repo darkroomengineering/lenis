@@ -53,6 +53,37 @@ test('default: the page takes the wheel over a nested scroller', async () => {
   expect(Lenis.get(scroller)).toBeUndefined()
 })
 
+test('a nested scroller gets its own scrollend', async () => {
+  const lenis = createLenis()
+  // the scroll back to the top before the test has to be over
+  await wait(100)
+  await expect.poll(() => lenis.isScrolling).toBe(false)
+  let ended = 0
+  scroller.addEventListener('scrollend', () => ended++)
+
+  scroller.scrollTo(0, 300)
+
+  await expect.poll(() => ended).toBe(1)
+})
+
+test('a smooth scroll of the page ends with the scrollend of Lenis only', async () => {
+  const lenis = createLenis()
+  const events: Event[] = []
+  const onScrollEnd = (event: Event) => events.push(event)
+  window.addEventListener('scrollend', onScrollEnd)
+
+  try {
+    lenis.scrollTo(300, { duration: 0.2 })
+    await expect.poll(() => events.length).toBeGreaterThan(0)
+    // a native one would come just after
+    await wait(300)
+
+    expect(events.map((event) => event instanceof CustomEvent)).toEqual([true])
+  } finally {
+    window.removeEventListener('scrollend', onScrollEnd)
+  }
+})
+
 test('true: a nested scroller scrolls natively and is not adopted', async () => {
   const lenis = createLenis({ allowNestedScroll: true })
 
