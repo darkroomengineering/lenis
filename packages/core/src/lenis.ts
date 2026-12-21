@@ -511,6 +511,9 @@ export class Lenis {
     // in a single `scrollTo` call (instead of two per-axis writes).
     if (xActive || yActive) {
       this.flushScroll()
+      // After the write, so a listener that reads the DOM (ScrollTrigger) gets
+      // this frame's position. An axis that just completed has emitted already.
+      if (this.isAnyAxisAnimating) this.emit()
     }
 
     // advance adopted nested instances on this clock (they never own a raf loop)
@@ -1722,20 +1725,18 @@ export class Lenis {
         // rotate the history slot, then write — velocity/direction derive
         axis.rawLastScroll = axis.rawScroll
         axis.rawScroll = value
-        // DOM write is consolidated into a single `wrapper.scrollTo` per frame in `Lenis.raf`.
+        // DOM write and `scroll` event are consolidated into one of each per frame in `Lenis.raf`.
 
         if (programmatic) {
           // wheel during programmatic should stop it
           axis.rawTargetScroll = value
         }
 
-        if (!completed) this.emit()
-
         if (completed) {
           // Write the final value before reset() reads the DOM back, as the
           // immediate branch does. Otherwise reset() picks up the previous
           // frame's position, which Safari floors, so it stops 1px short.
-          axis.setScroll(axis.scroll)
+          this.flushScroll()
           axis.reset()
           if (!this.isAnyAxisAnimating) this.isScrolling = false
           this.emit()
