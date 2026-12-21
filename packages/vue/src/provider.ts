@@ -105,10 +105,10 @@ const VueLenisImpl = defineComponent({
     }
 
     function removeCallback(callback: ScrollCallback) {
-      callbacks.splice(
-        callbacks.findIndex((cb) => cb.callback === callback),
-        1
-      )
+      const index = callbacks.findIndex((cb) => cb.callback === callback)
+      if (index !== -1) {
+        callbacks.splice(index, 1)
+      }
     }
 
     const onScroll: ScrollCallback = (data) => {

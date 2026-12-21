@@ -122,6 +122,8 @@ export default defineConfig({
       ...iife('Snap', true),
     },
   ],
+  // the Vue sources import `lenis`, which tsconfig.json maps to packages/core
+  resolve: { tsconfigPaths: true },
   test: {
     include: ['packages/**/*.test.ts'],
     browser: {
