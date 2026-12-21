@@ -349,6 +349,89 @@ test('an instance on an element takes the keys of what it contains', () => {
   expect(page.targetScroll).toBe(40)
 })
 
+test('an outward key reaches the page when the inner instance was created first', () => {
+  const inner = createLenis({
+    wrapper: scroller,
+    content: scroller.firstElementChild as HTMLElement,
+  })
+  const page = createLenis()
+  scroller.tabIndex = 0
+
+  inner.scrollTo(inner.limit, { immediate: true })
+  expect(press('ArrowDown', scroller).defaultPrevented).toBe(true)
+  expect(inner.targetScroll).toBe(1800)
+  expect(page.targetScroll).toBe(40)
+
+  // An inward key moves only the inner scroller.
+  expect(press('ArrowUp', scroller).defaultPrevented).toBe(true)
+  expect(inner.targetScroll).toBe(1760)
+  expect(page.targetScroll).toBe(40)
+
+  inner.scrollTo(0, { immediate: true })
+  page.scrollTo(200, { immediate: true })
+  expect(press('ArrowUp', scroller).defaultPrevented).toBe(true)
+  expect(inner.targetScroll).toBe(0)
+  expect(page.targetScroll).toBe(160)
+})
+
+test('a rapid reversal before the inner animation starts does not scroll the page', () => {
+  const inner = createLenis({
+    wrapper: scroller,
+    content: scroller.firstElementChild as HTMLElement,
+  })
+  const page = createLenis()
+  page.scrollTo(200, { immediate: true })
+
+  press('ArrowDown', scroller)
+  expect(inner.animatedScroll).toBe(0)
+  expect(inner.targetScroll).toBe(40)
+  expect(press('ArrowUp', scroller).defaultPrevented).toBe(true)
+  expect(inner.targetScroll).toBe(0)
+  expect(page.targetScroll).toBe(200)
+})
+
+test('an outward key stays native when only the inner instance handles keys', () => {
+  const inner = createLenis({
+    wrapper: scroller,
+    content: scroller.firstElementChild as HTMLElement,
+  })
+  inner.scrollTo(inner.limit, { immediate: true })
+
+  expect(press('ArrowDown', scroller).defaultPrevented).toBe(false)
+  expect(inner.targetScroll).toBe(1800)
+})
+
+test.for(['contain', 'none'] as const)(
+  'an inner instance with CSS overscroll-behavior: %s blocks an outward key',
+  (behavior) => {
+    const inner = createLenis({
+      wrapper: scroller,
+      content: scroller.firstElementChild as HTMLElement,
+    })
+    const page = createLenis()
+    scroller.style.overscrollBehaviorY = behavior
+    inner.scrollTo(inner.limit, { immediate: true })
+
+    expect(press('ArrowDown', scroller).defaultPrevented).toBe(true)
+    expect(inner.targetScroll).toBe(1800)
+    expect(page.targetScroll).toBe(0)
+  }
+)
+
+test('an inner instance with overscroll disabled blocks an outward key', () => {
+  const inner = createLenis({
+    wrapper: scroller,
+    content: scroller.firstElementChild as HTMLElement,
+    overscroll: false,
+  })
+  const page = createLenis()
+  inner.scrollTo(inner.limit, { immediate: true })
+
+  expect(press('ArrowDown', scroller).defaultPrevented).toBe(true)
+  expect(inner.targetScroll).toBe(1800)
+  expect(page.targetScroll).toBe(0)
+})
+
 test('destroy() gives the keys back', () => {
   const lenis = createLenis()
   lenis.destroy()

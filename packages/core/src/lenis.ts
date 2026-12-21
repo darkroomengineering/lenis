@@ -779,6 +779,24 @@ export class Lenis {
       // @ts-expect-error
       event.lenisStopPropagation = true
       // event.stopPropagation()
+    } else if (
+      isKeyboard &&
+      this.options.wrapper !== window &&
+      ((delta < 0 && this.animatedScroll <= 0 && this.targetScroll <= 0) ||
+        (delta > 0 &&
+          this.animatedScroll >= this.limit &&
+          this.targetScroll >= this.limit))
+    ) {
+      const style = getComputedStyle(this.rootElement)
+      const overscrollBehavior = this.isHorizontal
+        ? style.overscrollBehaviorX
+        : style.overscrollBehaviorY
+
+      // Leave native scrolling available unless CSS contains this axis. Some
+      // browsers still chain native keyboard scroll despite containment.
+      if (overscrollBehavior !== 'contain' && overscrollBehavior !== 'none') {
+        return
+      }
     }
 
     if (event.cancelable) {
