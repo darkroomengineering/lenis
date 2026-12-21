@@ -359,10 +359,13 @@ export class Lenis {
   }
 
   private onScrollEnd = (e: Event | CustomEvent) => {
-    if (!(e instanceof CustomEvent)) {
-      if (this.isScrolling === 'smooth' || this.isScrolling === false) {
-        e.stopPropagation()
-      }
+    if (e instanceof CustomEvent) return
+    // the listener also catches the scrollend of every scroller inside
+    const { wrapper } = this.options
+    if (e.target !== (wrapper === window ? document : wrapper)) return
+
+    if (this.isScrolling === 'smooth' || this.isScrolling === false) {
+      e.stopPropagation()
     }
   }
 
