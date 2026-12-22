@@ -942,20 +942,30 @@ export class Lenis {
     const gestureOrientation =
       Math.abs(deltaX) >= Math.abs(deltaY) ? 'horizontal' : 'vertical'
 
+    // An adopted single-axis instance only takes gestures along its own axis. A
+    // trackpad rarely scrolls perfectly straight, the rest of the gesture is
+    // for the page
+    if (
+      this._adopter &&
+      this.options.orientation !== 'both' &&
+      gestureOrientation !== this.options.orientation
+    )
+      return emitGesture(true)
+
+    const isPrevented = (node: HTMLElement) =>
+      node.hasAttribute('data-lenis-prevent') ||
+      (gestureOrientation === 'vertical' &&
+        node.hasAttribute('data-lenis-prevent-vertical')) ||
+      (gestureOrientation === 'horizontal' &&
+        node.hasAttribute('data-lenis-prevent-horizontal')) ||
+      (this.isTouch && node.hasAttribute('data-lenis-prevent-touch')) ||
+      (this.isWheel && node.hasAttribute('data-lenis-prevent-wheel')) ||
+      (isKeyboard && node.hasAttribute('data-lenis-prevent-keyboard'))
+
     for (const node of composedPath) {
       if (!(node instanceof HTMLElement)) continue
 
-      if (
-        node.hasAttribute?.('data-lenis-prevent') ||
-        (gestureOrientation === 'vertical' &&
-          node.hasAttribute?.('data-lenis-prevent-vertical')) ||
-        (gestureOrientation === 'horizontal' &&
-          node.hasAttribute?.('data-lenis-prevent-horizontal')) ||
-        (this.isTouch && node.hasAttribute?.('data-lenis-prevent-touch')) ||
-        (this.isWheel && node.hasAttribute?.('data-lenis-prevent-wheel')) ||
-        (isKeyboard && node.hasAttribute?.('data-lenis-prevent-keyboard'))
-      )
-        return emitGesture(true)
+      if (isPrevented(node)) return emitGesture(true)
 
       if (
         // a key always stays with the scroller it natively scrolls
@@ -970,10 +980,15 @@ export class Lenis {
         // never reach this point mid-range (their instance flags the event
         // via lenisStopPropagation); at their edges falling through to
         // `return` chains to this instance like any native scroller.
+        // Input this instance leaves native, or a prevented ancestor, keeps
+        // the scroller native too.
         if (
           this.options.nested.mode === 'smooth' &&
-          !this.isDrag &&
-          !isKeyboard &&
+          ((this.isWheel && this.options.wheel.smooth) ||
+            (this.isTouch && this.options.touch.smooth)) &&
+          !composedPath.some(
+            (node) => node instanceof HTMLElement && isPrevented(node)
+          ) &&
           this.isNestedAdoptable(node)
         ) {
           this.adoptNestedScroller(node, data)
@@ -1092,6 +1107,27 @@ export class Lenis {
     ) {
       // @ts-expect-error
       event.lenisStopPropagation = true
+    } else if (isKeyboard && this.options.wrapper !== window) {
+      // Scrolled all the way, and not heading back: the key is for an ancestor
+      // or the browser
+      const isAtRestAtEdge = ({ axis, delta }: { axis: Axis; delta: number }) =>
+        [axis.rawScroll, axis.rawTargetScroll].every((scroll) =>
+          delta > 0 ? axis.maxScroll - scroll <= 1 : scroll <= 0
+        )
+      // a key moves one axis
+      const driven = axes.find(({ delta }) => delta !== 0)
+
+      if (driven && isAtRestAtEdge(driven)) {
+        const style = getComputedStyle(this.rootElement)
+        const overscrollBehavior =
+          driven.axis === this.x
+            ? style.overscrollBehaviorX
+            : style.overscrollBehaviorY
+
+        // Unless CSS contains this axis: some browsers chain a native keyboard
+        // scroll despite containment
+        if (!['contain', 'none'].includes(overscrollBehavior)) return
+      }
     }
 
     if (event.cancelable) {
@@ -1189,6 +1225,10 @@ export class Lenis {
     if (scrollableX && scrollableY) orientation = 'both'
     else if (scrollableX) orientation = 'horizontal'
 
+    // the constructor sets this global for horizontal instances; an adopted
+    // carousel should not mark the page as horizontal
+    const isPageHorizontal = window.lenis.horizontal
+
     const child = new Lenis({
       wrapper: element,
       eventsTarget: element,
@@ -1210,6 +1250,8 @@ export class Lenis {
       // driven by this instance's raf — an own loop would outlive the element
       autoRaf: false,
     })
+
+    window.lenis.horizontal = isPageHorizontal
 
     child._adopter = this
     this.nestedInstances.add(child)

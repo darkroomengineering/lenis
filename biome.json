@@ -257,7 +257,7 @@
       }
     },
     {
-      "includes": ["**/*.vue"],
+      "includes": ["**/*.vue", "packages/vue/test/**"],
       "linter": {
         "rules": {
           "correctness": {

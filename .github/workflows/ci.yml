@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [v2]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The image ships Node, the browsers and their system packages. Its version
+    # must match the `playwright` version in package.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      # Firefox does not start as root in the runner's home directory
+      options: --user 1001
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # From npm: oven-sh/setup-bun needs `unzip`, which the image doesn't have
+      - name: Install dependencies
+        run: npx --yes bun@1.4.4 install --frozen-lockfile
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-screenshots
+          path: .vitest/attachments
+          if-no-files-found: ignore
+          retention-days: 7

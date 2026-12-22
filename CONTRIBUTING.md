@@ -31,3 +31,5 @@ At the same time the playground will automatically reload when you change the co
   - Provide a detailed description of the bug in the PR. Codepen demo preferred.
 
 - Make sure to enable biome in your editor to format the code.
+
+- Run `bun run test` before you push. The tests run in Chromium, Firefox and WebKit: run `bunx playwright install` once to download them, or test in one browser with `bun run test --project chromium`.

@@ -2,6 +2,7 @@ import { Axis, type AxisHost } from '../../core/src/axis'
 import { clamp } from '../../core/src/maths'
 import { ScrollingBox } from '../../core/src/scrolling-box'
 import type { DimensionsOptions } from '../../core/src/types'
+import { defined } from '../../core/src/utils'
 import { Emitter } from '../../utils/emitter'
 
 // How it works (ScrollSmoother-style, see SMOOTH-WRAPPER.md). Same words as
@@ -105,7 +106,7 @@ export class LenisSync {
       wrapper,
       content,
       autoRaf,
-      dimensions: { ...dimensions },
+      dimensions: { debounce: 0, ...defined(dimensions) },
     }
 
     // measures the content box (read mode: nothing to observe inside it)
