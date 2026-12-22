@@ -36,6 +36,7 @@
     "dev:build": "tsdown --watch --no-clean",
     "dev:playground": "bun --filter playground dev",
     "dev:nuxt": "bun --filter playground-nuxt dev",
+    "test": "vitest run",
     "readme": "node ./scripts/update-readme.js",
     "version:dev": "npm version prerelease --preid dev --force --no-git-tag-version",
     "version:patch": "npm version patch --force --no-git-tag-version",
@@ -50,8 +51,14 @@
   ],
   "devDependencies": {
     "@biomejs/biome": "^2.4.2",
+    "@types/react-dom": "^19.0.3",
+    "@vitest/browser-playwright": "5.1.0",
+    "playwright": "1.65.0",
+    "react-dom": "^19.0.0",
     "tsdown": "^0.21.4",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "vite": "^6.4.1",
+    "vitest": "5.1.0"
   },
   "peerDependencies": {
     "@nuxt/kit": ">=3.0.0",

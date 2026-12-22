@@ -8,6 +8,9 @@ node_modules
 # testing
 /coverage
 
+# vitest failure screenshots
+.vitest/
+
 # next.js
 .next/
 /out/
