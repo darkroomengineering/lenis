@@ -182,9 +182,11 @@ export class SnapElement {
         top = rect.top + window.scrollY
         left = rect.left + window.scrollX
       } else {
+        // the scroll space starts inside the wrapper's border
+        const { clientTop, clientLeft, scrollTop, scrollLeft } = this.wrapper
         const wrapperRect = this.wrapper.getBoundingClientRect()
-        top = rect.top - wrapperRect.top + this.wrapper.scrollTop
-        left = rect.left - wrapperRect.left + this.wrapper.scrollLeft
+        top = rect.top - wrapperRect.top - clientTop + scrollTop
+        left = rect.left - wrapperRect.left - clientLeft + scrollLeft
       }
     }
     if (this.options.ignoreSticky) addParentSticky(this.element)
