@@ -1129,11 +1129,11 @@ export class Lenis {
 
       if (node) {
         if (this.options.wrapper !== window) {
-          // nested scroll offset correction
+          // nested scroll offset correction, the content starts inside the border
           const wrapperRect = this.rootElement.getBoundingClientRect()
           adjustedOffset -= this.isHorizontal
-            ? wrapperRect.left
-            : wrapperRect.top
+            ? wrapperRect.left + this.rootElement.clientLeft
+            : wrapperRect.top + this.rootElement.clientTop
         }
 
         const rect = node.getBoundingClientRect()
