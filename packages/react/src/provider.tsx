@@ -107,7 +107,11 @@ export const ReactLenis: ForwardRefExoticComponent<
       if (root && lenis) {
         rootLenisContextStore.set({ lenis, addCallback, removeCallback })
 
-        return () => rootLenisContextStore.set(null)
+        return () => {
+          if (rootLenisContextStore.get()?.lenis === lenis) {
+            rootLenisContextStore.set(null)
+          }
+        }
       }
     }, [root, lenis, addCallback, removeCallback])
 
