@@ -1201,8 +1201,8 @@ export class Lenis {
       this.internalReset()
       this.preventNextNativeScrollEvent()
       this.emit()
+      this.userData = {} // before `onComplete`, which can start another scroll
       onComplete?.(this)
-      this.userData = {}
 
       requestAnimationFrame(() => {
         this.dispatchScrollendEvent()
@@ -1252,8 +1252,8 @@ export class Lenis {
         if (completed) {
           this.internalReset()
           this.emit()
+          this.userData = {} // before `onComplete`, which can start another scroll
           onComplete?.(this)
-          this.userData = {}
 
           requestAnimationFrame(() => {
             this.dispatchScrollendEvent()
