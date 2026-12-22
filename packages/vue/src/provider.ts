@@ -128,6 +128,9 @@ const VueLenisImpl = defineComponent({
           globalRemoveCallback.value = removeCallback
 
           onWatcherCleanup(() => {
+            // a newer root may have registered since
+            if (globalLenis.value !== lenis) return
+
             globalLenis.value = undefined
             globalAddCallback.value = undefined
             globalRemoveCallback.value = undefined
