@@ -122,21 +122,15 @@ describe.runIf(hasScrollState)('with scroll-state queries', () => {
     expect(new Set(values)).toEqual(new Set(['block-end']))
   })
 
-  test('the position does not depend on what the browser reports', async () => {
+  test('the position is not read while the scroll animates', async () => {
     lenis = new Lenis(mount())
-    const positions: number[] = []
-    lenis.on('scroll', ({ scroll }) => {
-      positions.push(scroller.scrollTop - scroll)
-    })
-    // iOS can report the position of the frame before (#601)
-    vi.spyOn(lenis.y, 'actualScroll', 'get').mockImplementation(() =>
-      Math.max(0, scroller.scrollTop - 20)
-    )
+    const read = vi.spyOn(lenis.y, 'actualScroll', 'get')
 
     await wheel(scroller, { y: 300 })
-    await expect.poll(() => positions.length).toBeGreaterThan(5)
+    await expect.poll(() => scroller.scrollTop).toBeGreaterThan(100)
 
-    expect(Math.max(...positions.map(Math.abs))).toBeLessThanOrEqual(1)
+    expect(lenis.isScrolling).toBe('smooth')
+    expect(read).not.toHaveBeenCalled()
   })
 })
 
