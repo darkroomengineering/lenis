@@ -284,6 +284,7 @@ export class Lenis {
     }
 
     this.emitter.destroy()
+    this.animate.stop()
 
     if (this._resetVelocityTimeout !== null) {
       clearTimeout(this._resetVelocityTimeout)
