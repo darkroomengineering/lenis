@@ -61,6 +61,11 @@ export class Lenis {
    * Whether or not the device is running iOS
    */
   isIos: boolean
+  /** Whether the browser has scroll-state container queries (jsdom has no `CSS`) */
+  private readonly hasScrollState = !!window.CSS?.supports?.(
+    'container-type',
+    'scroll-state'
+  )
   /**
    * The time in ms since the lenis instance was created
    */
@@ -416,6 +421,25 @@ export class Lenis {
       this.options.wrapper.scrollTo({ left: scroll, behavior: 'instant' })
     } else {
       this.options.wrapper.scrollTo({ top: scroll, behavior: 'instant' })
+    }
+  }
+
+  // `scroll-state(scrolled)` container queries only follow relative scrolls,
+  // and `setScroll` writes absolute ones. A relative write just before it gives
+  // the query the direction, and leaves the position to `setScroll`: a
+  // `scrollBy` counts from what the browser reports, which can be a frame late
+  // on iOS (#596)
+  private reportDirection(scroll: number) {
+    if (!this.hasScrollState) return
+
+    const delta = scroll - this.actualScroll
+    // the frame where an infinite scroll wraps goes the other way
+    if (Math.sign(delta) !== this.direction) return
+
+    if (this.isHorizontal) {
+      this.options.wrapper.scrollBy({ left: delta, behavior: 'instant' })
+    } else {
+      this.options.wrapper.scrollBy({ top: delta, behavior: 'instant' })
     }
   }
 
@@ -1240,6 +1264,8 @@ export class Lenis {
         this.direction = Math.sign(this.velocity) as Lenis['direction']
 
         this.animatedScroll = value
+        // `scrollTo()` is absolute natively too, and leaves the query alone
+        if (!programmatic) this.reportDirection(this.scroll)
         this.setScroll(this.scroll)
 
         if (programmatic) {
