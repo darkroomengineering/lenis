@@ -443,16 +443,23 @@ test('page: focus on a field off screen wins', async () => {
   const field = document.createElement('input')
   field.style.cssText = 'position: absolute; top: 4000px; left: 0'
   content.append(field)
-  const lenis = createLenis({ cancelOnNativeScroll: true })
 
+  // where the browser alone puts it: each one aligns it in its own way
+  field.focus()
+  await wait(200)
+  const focused = window.scrollY
+  expect(focused).toBeGreaterThan(2000)
+  field.blur()
+  window.scrollTo(0, 0)
+  await wait(100)
+
+  const lenis = createLenis({ cancelOnNativeScroll: true })
   await glideTo(lenis, 2000)
   field.focus()
 
   await expect.poll(() => lenis.isSmooth).toBe(false)
   await wait(200)
-  const { top, bottom } = field.getBoundingClientRect()
-  expect(top).toBeGreaterThanOrEqual(0)
-  expect(bottom).toBeLessThanOrEqual(window.innerHeight)
+  expect(Math.abs(window.scrollY - focused)).toBeLessThan(1)
 })
 
 test('page: the wheel does not fight an autoscroll', async () => {
