@@ -281,7 +281,7 @@ Warn in development mode when `infinite` is used on `html`/`body` (causes flicke
 
 ## Housekeeping
 
-- [ ] Check if GSAP ScrollTrigger integration is still necessary
+- [x] Check if GSAP ScrollTrigger integration is still necessary: only `lenis.on('scroll', ScrollTrigger.update)` is
 - [ ] Deprecate `lenis/snap` `type` option (legacy)
 
 ---
