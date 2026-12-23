@@ -597,7 +597,8 @@ export class Lenis {
 
     const { deltaX, deltaY, event } = data
 
-    this.emitter.emit('virtual-scroll', { deltaX, deltaY, event })
+    const gesture: VirtualScrollData = { deltaX, deltaY, event }
+    this.emitter.emit('virtual-scroll', gesture)
 
     // keep zoom feature
     if (event.ctrlKey) return
@@ -766,6 +767,7 @@ export class Lenis {
     } else if (this.options.gestureOrientation === 'horizontal') {
       delta = deltaX
     }
+    gesture.delta = delta
 
     if (
       !this.options.overscroll ||
