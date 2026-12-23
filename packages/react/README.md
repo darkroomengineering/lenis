@@ -72,9 +72,10 @@ function App() {
   useEffect(() => {
     function update(time) {
       lenisRef.current?.lenis?.raf(time)
+      rafId = requestAnimationFrame(update)
     }
   
-    const rafId = requestAnimationFrame(update)
+    let rafId = requestAnimationFrame(update)
   
     return () => cancelAnimationFrame(rafId)
   }, [])
@@ -90,27 +91,20 @@ function App() {
 
 ```jsx
 import gsap from 'gsap'
-import { ReactLenis } from 'lenis/react'
-import { useEffect, useRef } from 'react'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { ReactLenis, useLenis } from 'lenis/react'
+
+gsap.registerPlugin(ScrollTrigger)
 
 function App() {
-  const lenisRef = useRef()
-  
-  useEffect(() => {
-    function update(time) {
-      lenisRef.current?.lenis?.raf(time * 1000)
-    }
-  
-    gsap.ticker.add(update)
-  
-    return () => gsap.ticker.remove(update)
-  }, [])
-  
-  return (
-    <ReactLenis root options={{ autoRaf: false }} ref={lenisRef} />
-  )
+  // update ScrollTrigger in the same frame as Lenis, otherwise it runs one frame late
+  useLenis(ScrollTrigger.update)
+
+  return <ReactLenis root />
 }
 ```
+
+If you prefer a single loop, run Lenis on GSAP's ticker with the custom `requestAnimationFrame` setup above: `gsap.ticker.add((time) => lenisRef.current?.lenis?.raf(time * 1000))`.
 
 ### Framer Motion integration:
 ```jsx

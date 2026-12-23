@@ -44,7 +44,7 @@ Lenis only moves when `lenis.raf(time)` runs every frame, with `time` in **milli
 |---|---|
 | Nothing else owns the frame loop | `new Lenis({ autoRaf: true })` |
 | Your own `requestAnimationFrame` loop | `autoRaf: false`, call `lenis.raf(time)` in it |
-| GSAP is on the page | `autoRaf: false`, drive it from `gsap.ticker` (below) |
+| GSAP is on the page | `new Lenis({ autoRaf: true })`, plus the `scroll` line from the GSAP section (below) |
 | Tempus owns the loop | `autoRaf: false`, `Tempus.add(..., { order: -1 })` (below) |
 
 Two drivers at once (for example `autoRaf: true` plus a GSAP ticker call) advance the scroll twice per frame and make it jumpy. `<ReactLenis>` and `<VueLenis>` default to `autoRaf: true`, so pass `options={{ autoRaf: false }}` whenever you drive it yourself.
@@ -113,7 +113,7 @@ export function BackToTop() {
 
 ## GSAP ScrollTrigger
 
-ScrollTrigger must update from Lenis's scroll event, and Lenis must advance on GSAP's ticker so both use the same frame.
+ScrollTrigger must update from Lenis's scroll event. Without it, ScrollTrigger waits for the browser's own `scroll` event, which arrives on the next frame, so scrubbed animations and pins are painted one frame late.
 
 ```js
 import gsap from 'gsap'
@@ -122,6 +122,34 @@ import Lenis from 'lenis'
 
 gsap.registerPlugin(ScrollTrigger)
 
+const lenis = new Lenis({ autoRaf: true })
+
+lenis.on('scroll', ScrollTrigger.update)
+```
+
+In React, sync it in a client component:
+
+```tsx
+'use client'
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { ReactLenis, useLenis } from 'lenis/react'
+
+gsap.registerPlugin(ScrollTrigger)
+
+export function SmoothScroll() {
+  useLenis(ScrollTrigger.update)
+  return <ReactLenis root />
+}
+```
+
+Render `<SmoothScroll />` once, in the root layout.
+
+The sync needs neither `gsap.ticker` nor `gsap.ticker.lagSmoothing(0)`. `lagSmoothing(0)` also makes every other GSAP animation on the page skip ahead after a long frame, so do not add it for Lenis.
+
+To run Lenis and GSAP on a single loop anyway, turn `autoRaf` off and keep the `scroll` line:
+
+```js
 const lenis = new Lenis({ autoRaf: false }) // the GSAP ticker drives it
 
 lenis.on('scroll', ScrollTrigger.update)
@@ -129,49 +157,9 @@ lenis.on('scroll', ScrollTrigger.update)
 gsap.ticker.add((time) => {
   lenis.raf(time * 1000) // the GSAP ticker gives seconds, Lenis wants ms
 })
-
-gsap.ticker.lagSmoothing(0)
 ```
 
-`lagSmoothing(0)` stops GSAP from slowing its clock after a long frame. Without it, scrubbed animations drift behind the scroll.
-
-In React, drive the provider from the ticker and sync ScrollTrigger in a client component:
-
-```tsx
-'use client'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { type LenisRef, ReactLenis, useLenis } from 'lenis/react'
-import { useEffect, useRef } from 'react'
-
-gsap.registerPlugin(ScrollTrigger)
-
-function ScrollTriggerSync() {
-  useLenis(ScrollTrigger.update)
-  return null
-}
-
-export function SmoothScroll() {
-  const lenisRef = useRef<LenisRef>(null)
-
-  useEffect(() => {
-    function update(time: number) {
-      lenisRef.current?.lenis?.raf(time * 1000)
-    }
-    gsap.ticker.add(update)
-    gsap.ticker.lagSmoothing(0)
-    return () => gsap.ticker.remove(update)
-  }, [])
-
-  return (
-    <ReactLenis root options={{ autoRaf: false }} ref={lenisRef}>
-      <ScrollTriggerSync />
-    </ReactLenis>
-  )
-}
-```
-
-`ScrollTriggerSync` sits inside the provider so `useLenis` finds the instance. Render `<SmoothScroll />` once, in the root layout.
+Existing projects that already drive Lenis this way are in sync. Leave them as they are.
 
 ## Tempus: run Lenis first
 
@@ -262,7 +250,7 @@ If the router does not reset scroll and nothing else scrolls the page on navigat
 | Anchor links jump or do nothing | `anchors: true`. For an 80px fixed header, set `scroll-padding-top: 80px` on `html` (Lenis honors it and `scroll-margin-top`) or pass `anchors: { offset: -80 }`. `offset` is added to the target position, so it must be negative to stop above it. |
 | Page still scrolls behind a modal that sets `overflow: hidden` on `<html>` | `autoToggle: true` with the recommended CSS (Safari > 17.3, Chrome > 116, Firefox > 128), or call `lenis.stop()` when the modal opens and `lenis.start()` when it closes. |
 | Inertia carries over after client-side navigation, or the page is dragged back after the router scrolls | `stopInertiaOnNavigate: true` for link clicks, and `lenis.reset()` before the router sets the scroll position for everything else. See "Client-side navigation and page transitions". |
-| ScrollTrigger positions are wrong or lag | Follow the GSAP section exactly: `lenis.on('scroll', ScrollTrigger.update)`, ticker `raf(time * 1000)`, `lagSmoothing(0)`, and no second driver. |
+| ScrollTrigger positions are wrong or lag | Add `lenis.on('scroll', ScrollTrigger.update)`, and make sure only one driver calls `raf`: `autoRaf: true` or the GSAP ticker, not both. |
 | WebGL lags one frame behind the DOM | The renderer runs before Lenis. Put Lenis at Tempus order `-1` and the renderer after it. |
 | Pinned WebGL element shakes by 1px when scrolling stops | Two scroll values use different rounding. Derive both from `Math.round(lenis.scroll)` and write them on the same event. |
 | Scroll-linked section stutters, with long "Recalculate style" tasks in DevTools | Layout reads or custom property writes in a scroll callback. See "Work inside scroll callbacks". |
@@ -309,13 +297,13 @@ useLenis((lenis) => {
 </template>
 ```
 
-For GSAP in Vue, pass `:options="{ autoRaf: false }"` and a template ref, then run the same ticker code inside a `watchEffect` that calls `gsap.ticker.remove` on invalidation.
+For GSAP ScrollTrigger in Vue, call `useLenis(ScrollTrigger.update)`.
 
 ## Before you finish
 
 1. `lenis/dist/lenis.css` is imported once.
 2. Exactly one driver calls `lenis.raf`, with milliseconds.
-3. GSAP setups have `ScrollTrigger.update` on scroll and `lagSmoothing(0)`.
+3. ScrollTrigger setups have `ScrollTrigger.update` on scroll.
 4. Tempus setups run Lenis at order `-1`, before every consumer of the scroll value, and every callback has an explicit order.
 5. Scroll callbacks contain no layout reads, and per-frame writes go to `transform` or `opacity`.
 6. Nested scroll areas and modals still scroll.

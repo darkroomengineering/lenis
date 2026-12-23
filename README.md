@@ -142,21 +142,22 @@ import 'lenis/dist/lenis.css'
 
 ### GSAP ScrollTrigger:
 ```js
-// Initialize a new Lenis instance for smooth scrolling
-const lenis = new Lenis();
+const lenis = new Lenis({ autoRaf: true });
 
-// Synchronize Lenis scrolling with GSAP's ScrollTrigger plugin
+// Update ScrollTrigger in the same frame as Lenis, otherwise it runs one frame late
+lenis.on('scroll', ScrollTrigger.update);
+```
+
+If you prefer a single loop for Lenis and GSAP, turn `autoRaf` off and run Lenis on GSAP's ticker. Don't use both, or Lenis advances twice per frame.
+
+```js
+const lenis = new Lenis({ autoRaf: false });
+
 lenis.on('scroll', ScrollTrigger.update);
 
-// Add Lenis's requestAnimationFrame (raf) method to GSAP's ticker
-// This ensures Lenis's smooth scroll animation updates on each GSAP tick
 gsap.ticker.add((time) => {
   lenis.raf(time * 1000); // Convert time from seconds to milliseconds
 });
-
-// Disable lag smoothing in GSAP to prevent any delay in scroll animations
-gsap.ticker.lagSmoothing(0);
-
 ```
 
 <br/>

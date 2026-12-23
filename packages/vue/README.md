@@ -112,46 +112,23 @@ const lenis = useLenis(scrollCallback, 0) // where 0 is the default callback pri
 
 ```vue
 <script setup>
-import { ref, watchEffect } from 'vue'
 import { VueLenis, useLenis } from 'lenis/vue'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
-const lenisRef = ref()
+gsap.registerPlugin(ScrollTrigger)
 
-watchEffect((onInvalidate) => {
-   if (!lenisRef.value?.lenis) return
-
-  //  if using GSAP ScrollTrigger, update ScrollTrigger on scroll
-  lenisRef.value.lenis.on('scroll', ScrollTrigger.update)
-
-  // add the Lenis requestAnimationFrame (raf) method to GSAP's ticker
-  // this ensures Lenis's smooth scroll animation updates on each GSAP tick
-  function update(time) {
-    lenisRef.value.lenis.raf(time * 1000)
-  }
-  gsap.ticker.add(update)
-
-  // disable lag smoothing in GSAP to prevent any delay in scroll animations
-  gsap.ticker.lagSmoothing(0)
-
-  // clean up GSAP's ticker from the previous execution of watchEffect, or when the effect is stopped
-  onInvalidate(() => {
-    gsap.ticker.remove(update)
-  })
-})
-
-// if using GSAP ScrollTrigger, remember to register the plugin
-onMounted(() => {
-  gsap.registerPlugin(ScrollTrigger)
-})
+// update ScrollTrigger in the same frame as Lenis, otherwise it runs one frame late
+useLenis(ScrollTrigger.update)
 </script>
 
 <template>
-  <VueLenis root ref="lenisRef" :options="{ autoRaf: false }" />
+  <VueLenis root />
   <!-- content -->
 </template>
 ```
+
+If you prefer a single loop, pass `:options="{ autoRaf: false }"` and run Lenis on GSAP's ticker: `gsap.ticker.add((time) => lenisRef.value?.lenis?.raf(time * 1000))`.
 
 ### Motion Integration
 ```vue
