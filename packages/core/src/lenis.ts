@@ -745,6 +745,16 @@ export class Lenis {
     const isNativePan =
       !isSmooth && event.type === 'touchmove' && !event.cancelable
 
+    let delta = deltaY
+    if (this.options.gestureOrientation === 'both') {
+      delta = Math.abs(deltaY) > Math.abs(deltaX) ? deltaY : deltaX
+    } else if (this.options.gestureOrientation === 'horizontal') {
+      delta = deltaX
+    }
+    // before the lock: lenis/snap can read a gesture made during a page turn
+    // once the turn is over
+    if (isSmooth) gesture.delta = delta
+
     if (this.isStopped || (this.isLocked && !isNativePan)) {
       if (event.cancelable) {
         event.preventDefault() // this will stop forwarding the event to the parent, this is problematic
@@ -764,14 +774,6 @@ export class Lenis {
       event.lenisStopPropagation = true
       return
     }
-
-    let delta = deltaY
-    if (this.options.gestureOrientation === 'both') {
-      delta = Math.abs(deltaY) > Math.abs(deltaX) ? deltaY : deltaX
-    } else if (this.options.gestureOrientation === 'horizontal') {
-      delta = deltaX
-    }
-    gesture.delta = delta
 
     if (
       !this.options.overscroll ||
