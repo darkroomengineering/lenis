@@ -69,3 +69,34 @@ test('a destroyed instance does not rewrite the classes of the live one', async 
   expect(lenis.isSmooth).toBe(true)
   expect(root.classList.contains('lenis-smooth')).toBe(true)
 })
+
+test('destroy() stops a running scroll when raf() is still called', () => {
+  const lenis = new Lenis()
+  instances.push(lenis)
+  lenis.scrollTo(2000, { duration: 1, easing: (t) => t })
+  lenis.raf(1000)
+  lenis.raf(1500)
+  expect(window.scrollY).toBe(1000)
+
+  lenis.destroy()
+  lenis.raf(2000)
+
+  expect(window.scrollY).toBe(1000)
+  expect(root.classList.contains('lenis')).toBe(false)
+})
+
+test('destroy() from a scroll callback stops a running scroll', async () => {
+  const lenis = createLenis()
+  let destroyedAt = 0
+  lenis.on('scroll', () => {
+    if (lenis.scroll < 200 || destroyedAt) return
+    lenis.destroy()
+    destroyedAt = window.scrollY
+  })
+
+  lenis.scrollTo(2000, { duration: 0.5, easing: (t) => t })
+  await expect.poll(() => destroyedAt).toBeGreaterThan(0)
+  await new Promise((resolve) => setTimeout(resolve, 200))
+
+  expect(window.scrollY).toBe(destroyedAt)
+})
