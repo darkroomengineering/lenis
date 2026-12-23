@@ -278,7 +278,9 @@ export class Snap {
       return
 
     let { scroll, isHorizontal } = this.lenis
-    let delta = isHorizontal ? e.deltaX : e.deltaY
+    // The delta Lenis scrolled by: a mouse wheel only has a `deltaY`, and it
+    // scrolls a horizontal page too. A gesture it left to the browser has none
+    let delta = e.delta ?? (isHorizontal ? e.deltaX : e.deltaY)
     // A key scrolls up to a page at once (`smoothKeyboard`): looking that far
     // ahead would skip a snap point, so only its direction counts
     if (e.event.type === 'keydown') delta = Math.sign(delta)

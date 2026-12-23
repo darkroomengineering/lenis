@@ -41,6 +41,12 @@ export type VirtualScrollData = {
   deltaX: number
   deltaY: number
   event: WheelEvent | TouchEvent | KeyboardEvent
+  /**
+   * The delta Lenis picks from the two, depending on `gestureOrientation`. Set
+   * after the `virtual-scroll` event, and only on a gesture Lenis smooths:
+   * lenis/snap reads it once the gesture has settled
+   */
+  delta?: number
 }
 
 export type Orientation = 'vertical' | 'horizontal'
