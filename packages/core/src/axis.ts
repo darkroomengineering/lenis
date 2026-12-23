@@ -40,6 +40,12 @@ export class Axis {
    */
   rawLastScroll = 0
 
+  /** Whether the browser has scroll-state container queries (jsdom has no `CSS`) */
+  private readonly hasScrollState = !!window.CSS?.supports?.(
+    'container-type',
+    'scroll-state'
+  )
+
   /** @internal the animation driving this axis */
   readonly animate = new Animate()
 
@@ -94,6 +100,24 @@ export class Axis {
       this.axis === 'x'
         ? { left: value, behavior: 'instant' }
         : { top: value, behavior: 'instant' }
+    )
+  }
+
+  /**
+   * `scroll-state(scrolled)` container queries only follow relative scrolls, and
+   * Lenis writes absolute ones. A relative write just before gives the query the
+   * direction. The position is up to the absolute one, so this one doesn't have
+   * to be exact and nothing is read from the page (#596).
+   *
+   * @internal
+   */
+  reportDirection() {
+    if (!this.hasScrollState) return
+
+    this.lenis.options.wrapper.scrollBy(
+      this.axis === 'x'
+        ? { left: this.velocity, behavior: 'instant' }
+        : { top: this.velocity, behavior: 'instant' }
     )
   }
 
