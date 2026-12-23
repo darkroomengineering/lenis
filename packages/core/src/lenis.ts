@@ -45,6 +45,9 @@ export class Lenis {
   private _pressedNode: WeakRef<Node> | null = null // the last element pressed, where keys scroll from when nothing has focus
   // `cancelOnNativeScroll`: the last position Lenis wrote, or read from the page
   private _lastKnownScroll = 0
+  // `cancelOnNativeScroll`: the page's own inline `overflow-anchor`, to restore
+  // after an animation
+  private _overflowAnchor: string | null = null
   // `cancelOnNativeScroll` + `anchors`: the browser's own jump to the clicked
   // hash is pending, and must not cancel the animation Lenis started for it
   private _anchorJumpTimeout: ReturnType<typeof setTimeout> | null = null
@@ -340,6 +343,7 @@ export class Lenis {
     this.virtualScroll.destroy()
     this.dimensions.destroy()
 
+    this.toggleScrollAnchoring(false)
     this.cleanUpClassName()
 
     if (this._rafId) {
@@ -907,6 +911,58 @@ export class Lenis {
     this.emitter.emit('scroll', this)
   }
 
+  /**
+   * `cancelOnNativeScroll`: when the page is not where Lenis left it, something
+   * else scrolled it during the animation (scrollbar drag, keys, middle-click
+   * autoscroll, find in page, a script). It wins: stop the animation, and let
+   * its scroll event be handled as a native scroll (#528). A locked instance
+   * keeps its animation.
+   */
+  private yieldToNativeScroll() {
+    if (
+      !this.options.cancelOnNativeScroll ||
+      this.isScrolling !== 'smooth' ||
+      this.isLocked
+    )
+      return
+
+    const scroll = this.actualScroll
+    if (scroll === this._lastKnownScroll) return
+
+    if (this._anchorJumpTimeout !== null) {
+      // the browser's jump to the anchor Lenis is animating to
+      this.clearAnchorJump()
+      this._lastKnownScroll = scroll
+      return
+    }
+
+    this.animate.stop()
+    // an infinite scroll counts past the limit: back to the page's position,
+    // or the velocity of the native scroll spans the laps
+    this.animatedScroll = this.scroll
+    this.isScrolling = false
+  }
+
+  /**
+   * `cancelOnNativeScroll`: no scroll anchoring during an animation.
+   *
+   * The browser moves the scroll when content above the viewport changes height
+   * (an image loads, a header collapses), which reads like a user scroll. With
+   * anchoring off, the animation ends where it would without the option, which
+   * overwrites that move on its next frame.
+   */
+  private toggleScrollAnchoring(isAnimating: boolean) {
+    const { style } = this.rootElement
+
+    if (isAnimating) {
+      this._overflowAnchor = style.getPropertyValue('overflow-anchor')
+      style.setProperty('overflow-anchor', 'none')
+    } else if (this._overflowAnchor !== null) {
+      style.setProperty('overflow-anchor', this._overflowAnchor)
+      this._overflowAnchor = null
+    }
+  }
+
   private onNativeScroll = () => {
     if (this._resetVelocityTimeout !== null) {
       clearTimeout(this._resetVelocityTimeout)
@@ -918,28 +974,7 @@ export class Lenis {
       return
     }
 
-    // `cancelOnNativeScroll`: the page is not where Lenis left it, so
-    // something else scrolled it during the animation (scrollbar drag, keys,
-    // middle-click autoscroll, find in page, a script). It wins, and the event
-    // is handled as the native scroll it is (#528). A locked instance keeps
-    // its animation.
-    if (
-      this.options.cancelOnNativeScroll &&
-      this.isScrolling === 'smooth' &&
-      !this.isLocked &&
-      this.actualScroll !== this._lastKnownScroll
-    ) {
-      if (this._anchorJumpTimeout !== null) {
-        // the browser's jump to the anchor Lenis is animating to
-        this.clearAnchorJump()
-      } else {
-        this.animate.stop()
-        // an infinite scroll counts past the limit: back to the page's position,
-        // or the velocity below spans the laps
-        this.animatedScroll = this.scroll
-        this.isScrolling = false
-      }
-    }
+    this.yieldToNativeScroll()
 
     if (this.isScrolling === false || this.isScrolling === 'native') {
       const lastScroll = this.animatedScroll
@@ -1081,6 +1116,10 @@ export class Lenis {
   raf = (time: number) => {
     const lastTime = this.time || time
     this.time = time
+
+    // a scroll made since the last frame, by a script in this one for example,
+    // has no scroll event yet and would be overwritten
+    this.yieldToNativeScroll()
 
     this.animate.advance((time - lastTime) * 0.001)
 
@@ -1295,6 +1334,10 @@ export class Lenis {
 
     if (!programmatic) {
       this.targetScroll = target
+    } else if (this.options.cancelOnNativeScroll) {
+      // a scroll made just before this call has its event still to come: the
+      // call is the latest, that event must not cancel it
+      this._lastKnownScroll = this.actualScroll
     }
 
     // flip to easing/time based animation if at least one of them is provided
@@ -1652,6 +1695,12 @@ export class Lenis {
 
   private set isScrolling(value: Scrolling) {
     if (this._isScrolling !== value) {
+      if (
+        this.options.cancelOnNativeScroll &&
+        (value === 'smooth' || this._isScrolling === 'smooth')
+      ) {
+        this.toggleScrollAnchoring(value === 'smooth')
+      }
       this._isScrolling = value
       this.updateClassName()
     }

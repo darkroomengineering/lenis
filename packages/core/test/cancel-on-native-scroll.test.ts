@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vite-plus/test'
 import { userEvent } from 'vite-plus/test/browser'
 
 import Lenis from '../index'
@@ -325,4 +332,149 @@ test('a key the browser scrolls with is not a virtual scroll', async () => {
   expect(lenis.targetScroll).toBe(window.scrollY)
   expect(virtualScroll).not.toHaveBeenCalled()
   expect(onVirtualScroll).not.toHaveBeenCalled()
+})
+
+// Real pages: what must stop a glide, and what must not
+
+const onEachFrame = (callback: () => void) => {
+  let id = requestAnimationFrame(function frame() {
+    callback()
+    id = requestAnimationFrame(frame)
+  })
+  onTestFinished(() => cancelAnimationFrame(id))
+}
+
+const glideTo = async (lenis: Lenis, target: number) => {
+  lenis.scrollTo(target, { duration: 0.6, easing: linear })
+  await expect.poll(() => window.scrollY).toBeGreaterThan(300)
+  expect(lenis.isSmooth).toBe(true)
+}
+
+test('page: a header that collapses on scroll does not stop the glide', async () => {
+  const header = document.createElement('div')
+  header.style.cssText =
+    'position: sticky; top: 0; height: 160px; transition: height 0.2s'
+  content.before(header)
+  onTestFinished(() => header.remove())
+  const onScroll = () => {
+    header.style.height = window.scrollY > 50 ? '60px' : '160px'
+  }
+  window.addEventListener('scroll', onScroll)
+  onTestFinished(() => window.removeEventListener('scroll', onScroll))
+  const lenis = createLenis({ cancelOnNativeScroll: true })
+
+  await glideTo(lenis, 3000)
+  await expect.poll(() => lenis.isScrolling, { timeout: 5000 }).toBe(false)
+  expect(window.scrollY).toBe(3000)
+})
+
+test('page: an image that loads above the viewport does not stop the glide', async () => {
+  const image = document.createElement('div')
+  content.before(image)
+  onTestFinished(() => image.remove())
+  const lenis = createLenis({ cancelOnNativeScroll: true })
+
+  await glideTo(lenis, 3000)
+  image.style.height = '400px'
+  await expect.poll(() => lenis.isScrolling, { timeout: 5000 }).toBe(false)
+  expect(window.scrollY).toBe(3000)
+})
+
+test('page: the scroll anchoring of the page is back after a glide, or destroy', async () => {
+  const { style } = document.documentElement
+  style.setProperty('overflow-anchor', 'auto')
+  onTestFinished(() => {
+    style.removeProperty('overflow-anchor')
+  })
+  const initial = style.getPropertyValue('overflow-anchor') // '' in WebKit
+  const lenis = createLenis({ cancelOnNativeScroll: true })
+
+  await glideTo(lenis, 1000)
+  await expect.poll(() => lenis.isScrolling, { timeout: 5000 }).toBe(false)
+  expect(style.getPropertyValue('overflow-anchor')).toBe(initial)
+
+  lenis.scrollTo(3000, { duration: 0.6, easing: linear })
+  await expect.poll(() => window.scrollY).toBeGreaterThan(1100)
+  lenis.destroy()
+  expect(style.getPropertyValue('overflow-anchor')).toBe(initial)
+})
+
+test('page: a measure that scrolls to the top and back does not stop the glide', async () => {
+  const lenis = createLenis({ cancelOnNativeScroll: true })
+
+  await glideTo(lenis, 3000)
+  // what ScrollTrigger.refresh() does
+  const { scrollY } = window
+  window.scrollTo(0, 0)
+  window.scrollTo(0, scrollY)
+
+  await expect.poll(() => lenis.isScrolling, { timeout: 5000 }).toBe(false)
+  expect(window.scrollY).toBe(3000)
+})
+
+test('page: lenis.scrollTo right after a restored position reaches its target', async () => {
+  const lenis = createLenis({ cancelOnNativeScroll: true })
+
+  // a router restores the position, then the page scrolls to a section
+  window.scrollTo(0, 500)
+  lenis.scrollTo(3000, { duration: 0.6, easing: linear })
+
+  await expect.poll(() => window.scrollY, { timeout: 5000 }).toBe(3000)
+  expect(lenis.isScrolling).toBe(false)
+})
+
+test('page: a script that scrolls in its own frame loop wins', async () => {
+  let scrollNow = false
+  // runs before Lenis in every frame
+  onEachFrame(() => {
+    if (scrollNow) window.scrollTo(0, 100)
+    scrollNow = false
+  })
+  const lenis = createLenis({ cancelOnNativeScroll: true })
+
+  await glideTo(lenis, 3000)
+  scrollNow = true
+  await expect.poll(() => lenis.isSmooth).toBe(false)
+  await wait(200)
+  expect(window.scrollY).toBe(100)
+})
+
+test('page: focus on a field off screen wins', async () => {
+  const field = document.createElement('input')
+  field.style.cssText = 'position: absolute; top: 4000px; left: 0'
+  content.append(field)
+  const lenis = createLenis({ cancelOnNativeScroll: true })
+
+  await glideTo(lenis, 2000)
+  field.focus()
+
+  await expect.poll(() => lenis.isSmooth).toBe(false)
+  await wait(200)
+  const { top, bottom } = field.getBoundingClientRect()
+  expect(top).toBeGreaterThanOrEqual(0)
+  expect(bottom).toBeLessThanOrEqual(window.innerHeight)
+})
+
+test('page: the wheel does not fight an autoscroll', async () => {
+  const lenis = createLenis({ cancelOnNativeScroll: true })
+  lenis.scrollTo(4000, { immediate: true })
+  await wait(100)
+
+  // middle-click autoscroll moves the page a little on every frame, here up
+  onEachFrame(() => window.scrollBy(0, -6))
+  const positions: number[] = []
+  onEachFrame(() => positions.push(window.scrollY))
+  await wait(100)
+  for (let i = 0; i < 6; i++) {
+    content.dispatchEvent(
+      new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })
+    )
+    await wait(50)
+  }
+
+  const last = positions.at(-1)!
+  expect(last).toBeGreaterThan(0)
+  expect(last).toBeLessThan(positions[0]! - 100)
+  // never pushed back down
+  expect(positions).toEqual(positions.toSorted((a, b) => b - a))
 })
