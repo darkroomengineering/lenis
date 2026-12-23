@@ -130,6 +130,33 @@ test('new options make a new instance, the same options do not', async () => {
   expect(([...seen][1] as Lenis).options.wheel.lerp).toBe(0.2)
 })
 
+test('eventsTarget can be an element rendered by React', async () => {
+  let lenis: LenisInstance | undefined
+  const page = (eventsTarget?: HTMLElement) => (
+    <>
+      <div id="a" />
+      <div id="b" />
+      <ReactLenis options={{ eventsTarget }}>
+        <Reader onRead={(value) => (lenis = value)} />
+      </ReactLenis>
+    </>
+  )
+
+  await render(page())
+  const a = container.querySelector<HTMLElement>('#a')!
+  const b = container.querySelector<HTMLElement>('#b')!
+
+  await render(page(a))
+  const first = lenis as Lenis
+  expect(first.options.eventsTarget).toBe(a)
+
+  // a rerender keeps the instance, a new target replaces it
+  await render(page(a))
+  expect(lenis).toBe(first)
+  await render(page(b))
+  expect((lenis as Lenis).options.eventsTarget).toBe(b)
+})
+
 test('ReactLenisSync gives its instance to useLenis', async () => {
   let lenis: LenisInstance | undefined
 

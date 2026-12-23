@@ -150,7 +150,16 @@ export const ReactLenis: ForwardRefExoticComponent<
         lenis.destroy()
         setLenis(undefined)
       }
-    }, [JSON.stringify({ ...options, wrapper: null, content: null })])
+    }, [
+      // compared by reference, an element rendered by React can't be stringified
+      options?.eventsTarget,
+      JSON.stringify({
+        ...options,
+        wrapper: null,
+        content: null,
+        eventsTarget: null,
+      }),
+    ])
 
     const { addCallback, removeCallback } = useProvideLenis(
       lenis,
