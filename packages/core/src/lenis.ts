@@ -1771,6 +1771,8 @@ export class Lenis {
         axis.rawLastScroll = axis.rawScroll
         axis.rawScroll = value
         // DOM write and `scroll` event are consolidated into one of each per frame in `Lenis.raf`.
+        // `scrollTo()` is absolute natively too, and leaves the query alone
+        if (!programmatic) axis.reportDirection()
 
         if (programmatic) {
           // wheel during programmatic should stop it

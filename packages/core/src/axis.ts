@@ -40,6 +40,12 @@ export class Axis {
    */
   rawLastScroll = 0
 
+  /** Whether the browser has scroll-state container queries (jsdom has no `CSS`) */
+  private readonly hasScrollState = !!window.CSS?.supports?.(
+    'container-type',
+    'scroll-state'
+  )
+
   /** @internal the animation driving this axis */
   readonly animate = new Animate()
 
@@ -94,6 +100,28 @@ export class Axis {
       this.axis === 'x'
         ? { left: value, behavior: 'instant' }
         : { top: value, behavior: 'instant' }
+    )
+  }
+
+  /**
+   * `scroll-state(scrolled)` container queries only follow relative scrolls, and
+   * Lenis writes absolute ones. A relative write just before gives the query the
+   * direction, and leaves the position to the absolute one: a `scrollBy` counts
+   * from what the browser reports, which can be a frame late on iOS (#596).
+   *
+   * @internal
+   */
+  reportDirection() {
+    if (!this.hasScrollState) return
+
+    const delta = this.scroll - this.actualScroll
+    // the frame where an infinite scroll wraps goes the other way
+    if (Math.sign(delta) !== this.direction) return
+
+    this.lenis.options.wrapper.scrollBy(
+      this.axis === 'x'
+        ? { left: delta, behavior: 'instant' }
+        : { top: delta, behavior: 'instant' }
     )
   }
 
