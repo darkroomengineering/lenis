@@ -43,6 +43,11 @@ export class Lenis {
   private _rafId: number | null = null
   private _isDraggingSelection = false // true while a touch is dragging an iOS selection handle
   private _pressedNode: WeakRef<Node> | null = null // the last element pressed, where keys scroll from when nothing has focus
+  // `cancelOnNativeScroll`: the last position Lenis wrote, or read from the page
+  private _lastKnownScroll = 0
+  // `cancelOnNativeScroll` + `anchors`: the browser's own jump to the clicked
+  // hash is pending, and must not cancel the animation Lenis started for it
+  private _anchorJumpTimeout: ReturnType<typeof setTimeout> | null = null
   // Instances adopted via `allowNestedScroll: 'smooth'`, advanced by this instance's raf
   private readonly nestedInstances = new Set<Lenis>()
   private _nestedSweepFrame = 0 // frame counter gating the disconnect sweep
@@ -154,6 +159,7 @@ export class Lenis {
     stopInertiaOnNavigate = false,
     respectReducedMotion = true,
     smoothKeyboard = false,
+    cancelOnNativeScroll = false,
   }: LenisOptions = {}) {
     // Set version (deprecated)
     window.lenisVersion = version
@@ -218,6 +224,7 @@ export class Lenis {
       stopInertiaOnNavigate,
       respectReducedMotion,
       smoothKeyboard,
+      cancelOnNativeScroll,
     }
 
     // Setup dimensions instance
@@ -228,6 +235,7 @@ export class Lenis {
 
     // Set the initial scroll value for all scroll information
     this.targetScroll = this.animatedScroll = this.actualScroll
+    this._lastKnownScroll = this.animatedScroll
 
     // Add event listeners
     this.options.wrapper.addEventListener('scroll', this.onNativeScroll)
@@ -255,7 +263,7 @@ export class Lenis {
     })
     this.virtualScroll.on('scroll', this.onVirtualScroll)
 
-    if (this.options.smoothKeyboard) {
+    if (this.options.smoothKeyboard || this.options.cancelOnNativeScroll) {
       // On window whatever the wrapper: the key belongs to the element that
       // has focus, and its own handlers have to run first
       window.addEventListener('keydown', this.onKeyDown)
@@ -294,6 +302,8 @@ export class Lenis {
       this._resetVelocityTimeout = null
     }
 
+    this.clearAnchorJump()
+
     this.options.wrapper.removeEventListener('scroll', this.onNativeScroll)
 
     this.options.wrapper.removeEventListener('scrollend', this.onScrollEnd, {
@@ -312,7 +322,7 @@ export class Lenis {
       )
     }
 
-    if (this.options.smoothKeyboard) {
+    if (this.options.smoothKeyboard || this.options.cancelOnNativeScroll) {
       window.removeEventListener('keydown', this.onKeyDown)
       window.removeEventListener('keydown', this.onKeyDownCapture, {
         capture: true,
@@ -417,6 +427,12 @@ export class Lenis {
     } else {
       this.options.wrapper.scrollTo({ top: scroll, behavior: 'instant' })
     }
+
+    if (this.options.cancelOnNativeScroll) {
+      // read back what the browser applied (rounded to device pixels, clamped
+      // to the limit) so onNativeScroll compares like with like
+      this._lastKnownScroll = this.actualScroll
+    }
   }
 
   private onClick = (event: PointerEvent | MouseEvent) => {
@@ -470,6 +486,16 @@ export class Lenis {
             })
 
         this.scrollTo(target, options)
+
+        // the browser still jumps to the hash after this click, not always
+        // before the next frame (Firefox): that jump must not cancel the
+        // animation that just started
+        if (this.options.cancelOnNativeScroll && this.isSmooth) {
+          this.clearAnchorJump()
+          this._anchorJumpTimeout = setTimeout(() => {
+            this._anchorJumpTimeout = null
+          }, 300)
+        }
         return
       }
     }
@@ -485,6 +511,13 @@ export class Lenis {
         this.internalReset()
         return
       }
+    }
+  }
+
+  private clearAnchorJump() {
+    if (this._anchorJumpTimeout !== null) {
+      clearTimeout(this._anchorJumpTimeout)
+      this._anchorJumpTimeout = null
     }
   }
 
@@ -512,6 +545,16 @@ export class Lenis {
   // they go through the same path: nested scrollers, `data-lenis-prevent`,
   // `stop()`, `lock()` and lenis/snap all apply (`smoothKeyboard` option)
   private onKeyDown = (event: KeyboardEvent) => {
+    // `cancelOnNativeScroll` alone: the browser scrolls with the key, Lenis
+    // only has to stop the animation it would fight with. The browser animates
+    // the key itself, and every Lenis write meanwhile shifts where it lands
+    if (
+      !this.options.smoothKeyboard &&
+      (!this.isSmooth || this.isStopped || this.isLocked)
+    ) {
+      return
+    }
+
     // a handler of the page took the key, or it is a shortcut or text input
     if (
       event.defaultPrevented ||
@@ -593,7 +636,13 @@ export class Lenis {
     data: VirtualScrollData,
     eventPath = data.event.composedPath()
   ) => {
+    // a key the browser scrolls with is not a virtual scroll: it only stops the
+    // running animation (`cancelOnNativeScroll` without `smoothKeyboard`)
+    const isNativeKey =
+      data.event.type === 'keydown' && !this.options.smoothKeyboard
+
     if (
+      !isNativeKey &&
       typeof this.options.virtualScroll === 'function' &&
       this.options.virtualScroll(data) === false
     )
@@ -602,7 +651,7 @@ export class Lenis {
     const { deltaX, deltaY, event } = data
 
     const gesture: VirtualScrollData = { deltaX, deltaY, event }
-    this.emitter.emit('virtual-scroll', gesture)
+    if (!isNativeKey) this.emitter.emit('virtual-scroll', gesture)
 
     // keep zoom feature
     if (event.ctrlKey) return
@@ -736,7 +785,7 @@ export class Lenis {
     const isSmooth =
       (this.options.syncTouch && isTouch) ||
       (this.options.smoothWheel && isWheel) ||
-      isKeyboard // keys only get here with `smoothKeyboard`
+      (isKeyboard && !isNativeKey)
 
     // A native touch pan that is already under way can't be stopped: its
     // touchmove events are not cancelable, and on iOS the page follows the
@@ -764,6 +813,10 @@ export class Lenis {
 
     if (!isSmooth) {
       this.isScrolling = 'native'
+      if (isNativeKey) {
+        // the key may not move the page (at a limit): forget the old target
+        this.animatedScroll = this.targetScroll = this.actualScroll
+      }
       // a locked scrollTo is over when a native pan gets here
       this.isLocked = false
       this.animate.stop()
@@ -846,6 +899,7 @@ export class Lenis {
     this.sweepNestedInstances()
     this.dimensions.resize()
     this.animatedScroll = this.targetScroll = this.actualScroll
+    this._lastKnownScroll = this.animatedScroll
     this.emit()
   }
 
@@ -864,9 +918,33 @@ export class Lenis {
       return
     }
 
+    // `cancelOnNativeScroll`: the page is not where Lenis left it, so
+    // something else scrolled it during the animation (scrollbar drag, keys,
+    // middle-click autoscroll, find in page, a script). It wins, and the event
+    // is handled as the native scroll it is (#528). A locked instance keeps
+    // its animation.
+    if (
+      this.options.cancelOnNativeScroll &&
+      this.isScrolling === 'smooth' &&
+      !this.isLocked &&
+      this.actualScroll !== this._lastKnownScroll
+    ) {
+      if (this._anchorJumpTimeout !== null) {
+        // the browser's jump to the anchor Lenis is animating to
+        this.clearAnchorJump()
+      } else {
+        this.animate.stop()
+        // an infinite scroll counts past the limit: back to the page's position,
+        // or the velocity below spans the laps
+        this.animatedScroll = this.scroll
+        this.isScrolling = false
+      }
+    }
+
     if (this.isScrolling === false || this.isScrolling === 'native') {
       const lastScroll = this.animatedScroll
       this.animatedScroll = this.targetScroll = this.actualScroll
+      this._lastKnownScroll = this.animatedScroll
       this.lastVelocity = this.velocity
       this.velocity = this.animatedScroll - lastScroll
       this.direction = Math.sign(
@@ -913,8 +991,10 @@ export class Lenis {
     this.isLocked = false
     this.isScrolling = false
     this.animatedScroll = this.targetScroll = this.actualScroll
+    this._lastKnownScroll = this.animatedScroll
     this.lastVelocity = this.velocity = 0
     this.animate.stop()
+    this.clearAnchorJump()
   }
 
   /**
@@ -1168,6 +1248,9 @@ export class Lenis {
 
     if (typeof target !== 'number') return
 
+    // this scrollTo replaces the one a pending anchor jump belonged to
+    this.clearAnchorJump()
+
     target += adjustedOffset
     // target = Math.round(target)
 
@@ -1351,6 +1434,7 @@ export class Lenis {
       naiveDimensions: this.options.naiveDimensions,
       respectReducedMotion: this.options.respectReducedMotion,
       smoothKeyboard: this.options.smoothKeyboard,
+      cancelOnNativeScroll: this.options.cancelOnNativeScroll,
       // page-level concerns stay on the instance the user created
       infinite: false,
       anchors: false,
