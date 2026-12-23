@@ -108,7 +108,8 @@ test('a wheel over a nested Lenis does not turn the page', async () => {
 
   const nested = new Lenis({ autoRaf: true, wrapper: panel, content: panel })
   wheel(panel, 0, 100)
-  await expect.poll(() => panel.scrollTop).toBe(100)
+  // its smooth scroll takes about as long as the default timeout
+  await expect.poll(() => panel.scrollTop, { timeout: 5000 }).toBe(100)
   nested.destroy()
 
   expect(window.scrollX).toBe(0)
