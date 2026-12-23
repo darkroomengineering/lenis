@@ -65,6 +65,20 @@ test('lock: a mouse wheel goes to the next snap point and back', async () => {
   await expect.poll(() => window.scrollX).toBe(0)
 })
 
+test('lock: a wheel during a page turn counts once it is over', async () => {
+  setup()
+  // the second wheel lands during the turn, and settles after it
+  snap.destroy()
+  snap = new Snap(lenis, { type: 'lock', debounce: 300, duration: 0.2 })
+  for (const point of [0, 300, 600]) snap.add(point)
+
+  wheel(content, 0, 100)
+  await expect.poll(() => lenis.isLocked).toBe(true)
+  wheel(content, 0, 100)
+
+  await expect.poll(() => window.scrollX, { timeout: 3000 }).toBe(600)
+})
+
 test('lock: Page Down goes to the next snap point', async () => {
   setup({ smoothKeyboard: true })
 
@@ -94,7 +108,8 @@ test('a wheel over a nested Lenis does not turn the page', async () => {
 
   const nested = new Lenis({ autoRaf: true, wrapper: panel, content: panel })
   wheel(panel, 0, 100)
-  await expect.poll(() => panel.scrollTop).toBe(100)
+  // its smooth scroll takes about as long as the default timeout
+  await expect.poll(() => panel.scrollTop, { timeout: 5000 }).toBe(100)
   nested.destroy()
 
   expect(window.scrollX).toBe(0)
