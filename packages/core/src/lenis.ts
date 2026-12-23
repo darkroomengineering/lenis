@@ -128,7 +128,7 @@ export class Lenis {
   constructor({
     wrapper = window,
     content = document.documentElement,
-    eventsTarget = wrapper,
+    eventsTarget,
     smoothWheel = true,
     syncTouch = false,
     syncTouchLerp = 0.075,
@@ -178,6 +178,9 @@ export class Lenis {
     if (!wrapper || wrapper === document.documentElement) {
       wrapper = window
     }
+
+    // not a default parameter: a React ref is `null` on the first render
+    eventsTarget ??= wrapper
 
     // flip to easing/time based animation if at least one of them is provided
     if (typeof duration === 'number' && typeof easing !== 'function') {
