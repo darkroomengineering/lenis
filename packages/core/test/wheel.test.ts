@@ -34,6 +34,19 @@ test('Lenis takes the wheel and animates to the target', async () => {
   expect(document.documentElement.classList.contains('lenis')).toBe(true)
 })
 
+// what plain JavaScript passes with a React ref on the first render
+test.for(['eventsTarget', 'wrapper'])(
+  'a null %s falls back to the window',
+  async (option) => {
+    lenis = new Lenis({ autoRaf: true, [option]: null })
+    expect(lenis.options.eventsTarget).toBe(window)
+
+    await wheel(content, { y: 300 })
+
+    expect(lenis.targetScroll).toBe(300)
+  }
+)
+
 test('a stopped Lenis blocks the wheel', async () => {
   lenis = new Lenis({ autoRaf: true })
   lenis.stop()
