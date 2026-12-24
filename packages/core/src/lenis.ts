@@ -442,11 +442,11 @@ export class Lenis {
     const currentUrl = new URL(window.location.href)
 
     if (this.options.anchors) {
+      // Only the fragment can differ for a link to point into this document.
+      const page = currentUrl.href.split('#', 1)[0]
       const anchorElementUrl = linkElementsUrls.find(
         (targetUrl) =>
-          currentUrl.host === targetUrl.host &&
-          currentUrl.pathname === targetUrl.pathname &&
-          targetUrl.hash
+          targetUrl.hash && targetUrl.href.split('#', 1)[0] === page
       )
 
       if (anchorElementUrl) {
