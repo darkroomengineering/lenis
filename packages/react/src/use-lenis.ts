@@ -66,11 +66,13 @@ export function useLenis(
   useEffect(() => {
     if (!(callback && addCallback && removeCallback && lenis)) return
 
-    addCallback(callback, priority)
+    // Two hooks can share a callback. Give each subscription its own identity.
+    const onScroll: ScrollCallback = (instance) => callback(instance)
+    addCallback(onScroll, priority)
     callback(lenis)
 
     return () => {
-      removeCallback(callback)
+      removeCallback(onScroll)
     }
   }, [lenis, addCallback, removeCallback, priority, ...deps, callback])
 
