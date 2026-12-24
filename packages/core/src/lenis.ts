@@ -1187,7 +1187,12 @@ export class Lenis {
       target = clamp(0, target, this.limit)
     }
 
-    if (target === this.targetScroll) {
+    // nothing to scroll (#378). Not while a scroll is running: it has yet to
+    // reach `targetScroll`, or is about to leave it. A gesture lets it run
+    if (
+      target === this.targetScroll &&
+      !(programmatic && this.animate.isRunning)
+    ) {
       onStart?.(this)
       onComplete?.(this)
       return
