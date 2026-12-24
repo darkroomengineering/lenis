@@ -134,6 +134,19 @@ function scrollsOnClick(link: HTMLAnchorElement, init?: MouseEventInit) {
   return completed
 }
 
+test('a link that changes the query does not scroll the current page', () => {
+  const link = setup('target', '?page=2#target')
+
+  expect(scrollsOnClick(link)).toBe(false)
+})
+
+test('a link that changes the protocol does not scroll the current page', () => {
+  const link = setup('target', '#target')
+  link.protocol = location.protocol === 'http:' ? 'https:' : 'http:'
+
+  expect(scrollsOnClick(link)).toBe(false)
+})
+
 test.for(['metaKey', 'ctrlKey', 'shiftKey', 'altKey'])(
   'a click with %s on an anchor link does not scroll',
   (key) => {
