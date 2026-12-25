@@ -1321,6 +1321,7 @@ export class Lenis {
         (targetUrl) =>
           currentUrl.host === targetUrl.host &&
           currentUrl.pathname === targetUrl.pathname &&
+          currentUrl.search === targetUrl.search &&
           targetUrl.hash
       )
 
