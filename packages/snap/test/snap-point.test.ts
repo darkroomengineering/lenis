@@ -79,3 +79,46 @@ test('mandatory: a scroll that ends near a snap point goes to it', async () => {
 
   await expect.poll(() => window.scrollY, { timeout: 3000 }).toBe(100)
 })
+
+test.each(['mandatory', 'proximity'] as const)(
+  '%s: a wheel that heads exactly to a snap point snaps to it',
+  async (type) => {
+    let started = 0
+    let completedAt = -1
+    // no autoRaf: the test moves the clock
+    lenis = new Lenis()
+    snap = new Snap(lenis, {
+      type,
+      debounce: 0,
+      duration: 1,
+      easing: (t) => t,
+      onSnapStart: () => {
+        started++
+      },
+      onSnapComplete: () => {
+        completedAt = window.scrollY
+      },
+    })
+    for (const point of [0, 300]) snap.add(point)
+
+    lenis.raf(1000)
+    window.dispatchEvent(
+      new WheelEvent('wheel', { deltaX: 0, deltaY: 300, cancelable: true })
+    )
+    lenis.raf(1100)
+    expect(lenis.targetScroll).toBe(300)
+
+    await expect.poll(() => started).toBe(1)
+    expect(completedAt).toBe(-1)
+
+    // halfway through the snap's own duration
+    const from = lenis.scroll
+    lenis.raf(1600)
+    expect(lenis.scroll).toBeCloseTo((from + 300) / 2)
+    expect(completedAt).toBe(-1)
+
+    lenis.raf(2100)
+    expect(completedAt).toBe(300)
+    expect(started).toBe(1)
+  }
+)
