@@ -1723,7 +1723,11 @@ export class Lenis {
       target = clamp(0, target, axis.maxScroll)
     }
 
-    if (target === axis.rawTargetScroll) {
+    // a call from outside replaces a running scroll, even to the same target.
+    // A gesture at the limit must not: it would restart the scroll each time
+    const replacesScroll = programmatic && axis.animate.isRunning
+
+    if (target === axis.rawTargetScroll && !replacesScroll) {
       onStart?.(this)
       onComplete?.(this)
       this.scheduleScrollendEvent()
