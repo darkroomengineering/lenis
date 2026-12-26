@@ -144,7 +144,7 @@ export class Snap {
   ): () => void {
     const id = uid()
 
-    this.elements.set(id, new SnapElement(element, options))
+    this.elements.set(id, new SnapElement(element, options, this.customWrapper))
 
     return () => {
       this.elements.get(id)?.destroy()
@@ -171,6 +171,18 @@ export class Snap {
     this.viewport.height = window.innerHeight
   }
 
+  private get customWrapper() {
+    const { wrapper } = this.lenis.options
+    return wrapper === window || wrapper === document.documentElement
+      ? undefined
+      : (wrapper as HTMLElement)
+  }
+
+  // what `center`, `end` and a percentage threshold are relative to
+  private get scrollport() {
+    return this.customWrapper ? this.lenis.dimensions : this.viewport
+  }
+
   private computeSnaps = () => {
     const { isHorizontal } = this.lenis
 
@@ -184,12 +196,12 @@ export class Snap {
           value = isHorizontal ? rect.left : rect.top
         } else if (align === 'center') {
           value = isHorizontal
-            ? rect.left + rect.width / 2 - this.viewport.width / 2
-            : rect.top + rect.height / 2 - this.viewport.height / 2
+            ? rect.left + rect.width / 2 - this.scrollport.width / 2
+            : rect.top + rect.height / 2 - this.scrollport.height / 2
         } else if (align === 'end') {
           value = isHorizontal
-            ? rect.left + rect.width - this.viewport.width
-            : rect.top + rect.height - this.viewport.height
+            ? rect.left + rect.width - this.scrollport.width
+            : rect.top + rect.height - this.scrollport.height
         }
 
         if (typeof value === 'number') {
@@ -256,11 +268,11 @@ export class Snap {
     ) {
       distanceThreshold =
         (Number(this.options.distanceThreshold.replace('%', '')) / 100) *
-        this.viewport[axis]
+        this.scrollport[axis]
     } else if (typeof this.options.distanceThreshold === 'number') {
       distanceThreshold = this.options.distanceThreshold
     } else {
-      distanceThreshold = this.viewport[axis]
+      distanceThreshold = this.scrollport[axis]
     }
 
     return distanceThreshold

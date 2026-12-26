@@ -1,0 +1,65 @@
+import { afterEach, beforeEach, expect, test } from 'vite-plus/test'
+
+import Lenis from '../../core/index'
+import Snap from '../index'
+
+// a scroll container that is not at the top left of the page
+let lenis: Lenis
+let snap: Snap
+let wrapper: HTMLElement
+let content: HTMLElement
+let sections: HTMLElement[]
+
+beforeEach(() => {
+  document.body.style.margin = '0'
+  wrapper = document.createElement('div')
+  wrapper.style.cssText =
+    'margin: 100px 0 0 50px; width: 200px; height: 300px; overflow: auto'
+  content = document.createElement('div')
+  sections = [0, 1, 2, 3].map(() => {
+    const section = document.createElement('div')
+    section.style.height = '200px'
+    content.append(section)
+    return section
+  })
+  wrapper.append(content)
+  document.body.append(wrapper)
+  window.scrollTo(0, 0)
+  lenis = new Lenis({ autoRaf: true, wrapper, content })
+  snap = new Snap(lenis, { duration: 0.1 })
+})
+
+afterEach(() => {
+  snap.destroy()
+  lenis.destroy()
+  wrapper.remove()
+})
+
+test.each([
+  ['start', 200],
+  ['center', 150],
+  ['end', 100],
+])(
+  'align %s is measured against the wrapper',
+  async (align: string, expected: number) => {
+    snap.addElement(sections[1]!, { align })
+    snap.goTo(0)
+
+    await expect.poll(() => wrapper.scrollTop).toBe(expected)
+  }
+)
+
+test('the snap point does not depend on how far the wrapper has scrolled', async () => {
+  wrapper.scrollTop = 120
+  snap.addElement(sections[2]!)
+  snap.goTo(0)
+
+  await expect.poll(() => wrapper.scrollTop).toBe(400)
+})
+
+test('ignoreTransform measures against the wrapper too', async () => {
+  snap.addElement(sections[1]!, { ignoreTransform: true })
+  snap.goTo(0)
+
+  await expect.poll(() => wrapper.scrollTop).toBe(200)
+})

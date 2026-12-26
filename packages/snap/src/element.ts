@@ -95,6 +95,8 @@ type Rect = {
 export class SnapElement {
   element: HTMLElement
   options: SnapElementOptions
+  // the scroll container, unset when the page itself scrolls
+  wrapper?: HTMLElement
   align: string[]
   // @ts-expect-error
   rect: Rect = {}
@@ -108,9 +110,11 @@ export class SnapElement {
       align = ['start'],
       ignoreSticky = true,
       ignoreTransform = false,
-    }: SnapElementOptions = {}
+    }: SnapElementOptions = {},
+    wrapper?: HTMLElement
   ) {
     this.element = element
+    this.wrapper = wrapper
 
     this.options = { align, ignoreSticky, ignoreTransform }
 
@@ -181,13 +185,26 @@ export class SnapElement {
     const sticky = this.options.ignoreSticky
       ? removeParentSticky(this.element)
       : []
+    const { wrapper } = this
     if (this.options.ignoreTransform) {
       top = offsetTop(this.element)
       left = offsetLeft(this.element)
+      if (wrapper) {
+        top -= offsetTop(wrapper) + wrapper.clientTop
+        left -= offsetLeft(wrapper) + wrapper.clientLeft
+      }
     } else {
       const rect = this.element.getBoundingClientRect()
-      top = rect.top + scrollTop(this.element)
-      left = rect.left + scrollLeft(this.element)
+      if (wrapper) {
+        // where it sits in the wrapper's content, wherever the wrapper is
+        const wrapperRect = wrapper.getBoundingClientRect()
+        top = rect.top - wrapperRect.top - wrapper.clientTop + wrapper.scrollTop
+        left =
+          rect.left - wrapperRect.left - wrapper.clientLeft + wrapper.scrollLeft
+      } else {
+        top = rect.top + scrollTop(this.element)
+        left = rect.left + scrollLeft(this.element)
+      }
     }
     addParentSticky(sticky)
 
