@@ -3,7 +3,7 @@ import type { LenisOptions, ScrollCallback } from 'lenis'
 import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 
 export type LenisContextValue = {
-  lenis: Lenis
+  lenis: Lenis | undefined
   addCallback: (callback: ScrollCallback, priority: number) => void
   removeCallback: (callback: ScrollCallback) => void
 }
