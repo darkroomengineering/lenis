@@ -1152,11 +1152,17 @@ export class Lenis {
           ? Number.parseFloat(targetStyle.scrollMarginLeft)
           : Number.parseFloat(targetStyle.scrollMarginTop)
 
-        // Account for scroll-padding CSS property on the scroll container
+        // Account for scroll-padding CSS property on the scroll container,
+        // a percentage is relative to the size of the container
         const containerStyle = getComputedStyle(this.rootElement)
-        const scrollPadding = this.isHorizontal
-          ? Number.parseFloat(containerStyle.scrollPaddingLeft)
-          : Number.parseFloat(containerStyle.scrollPaddingTop)
+        const scrollPaddingValue = this.isHorizontal
+          ? containerStyle.scrollPaddingLeft
+          : containerStyle.scrollPaddingTop
+        let scrollPadding = Number.parseFloat(scrollPaddingValue)
+        if (scrollPaddingValue.endsWith('%')) {
+          scrollPadding *=
+            this.dimensions[this.isHorizontal ? 'width' : 'height'] / 100
+        }
 
         target =
           (this.isHorizontal ? rect.left : rect.top) +
