@@ -1317,10 +1317,15 @@ export class Lenis {
     const currentUrl = new URL(window.location.href)
 
     if (this.options.anchors) {
+      // compared part by part: a page opened with a login in its URL has it in
+      // `link.href` but not in `location.href`. Another query string is another
+      // page, unless a client-side router took the click and stays in this one
       const anchorElementUrl = linkElementsUrls.find(
         (targetUrl) =>
+          currentUrl.protocol === targetUrl.protocol &&
           currentUrl.host === targetUrl.host &&
           currentUrl.pathname === targetUrl.pathname &&
+          (currentUrl.search === targetUrl.search || event.defaultPrevented) &&
           targetUrl.hash
       )
 
