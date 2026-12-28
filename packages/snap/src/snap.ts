@@ -198,7 +198,7 @@ export class Snap {
       })
     })
 
-    snaps = snaps.sort((a, b) => Math.abs(a.value) - Math.abs(b.value))
+    snaps = snaps.sort((a, b) => a.value - b.value)
 
     return snaps
   }

@@ -79,3 +79,14 @@ test('mandatory: a scroll that ends near a snap point goes to it', async () => {
 
   await expect.poll(() => window.scrollY, { timeout: 3000 }).toBe(100)
 })
+
+// an element centered near the top of the page has a negative snap point
+test('next() goes down the page when a snap point is negative', async () => {
+  await setup({}, [-300, 100, 1000])
+
+  snap.next()
+  await expect.poll(() => window.scrollY).toBe(100)
+
+  snap.next()
+  await expect.poll(() => window.scrollY).toBe(1000)
+})
