@@ -90,6 +90,8 @@ export class Snap {
   private readonly emitter = new Emitter()
   onSnapDebounced: ((e: GestureData) => void) & { cancel: () => void }
   currentSnapIndex?: number
+  /** Where the running snap lands, `undefined` when none runs. */
+  private destination?: { x?: number; y?: number }
   /**
    * CSS `scroll-padding` of the wrapper, resolved to px. Insets the snapport
    * when aligning elements. Cached — recomputed on `resize()`.
@@ -396,12 +398,68 @@ export class Snap {
     return snaps
   }
 
+  /** Go to the snap point before where the page is. */
   previous() {
-    this.goTo((this.currentSnapIndex ?? 0) - 1)
+    this.step(-1)
   }
 
+  /** Go to the snap point after where the page is. */
   next() {
-    this.goTo((this.currentSnapIndex ?? 0) + 1)
+    this.step(1)
+  }
+
+  /**
+   * Find the snap point closest to the page, then go to it when it lies in
+   * `direction`, or to the following one in that direction. During a snap, the
+   * page counts as already landed, so calling `next()` twice moves two points.
+   */
+  private step(direction: 1 | -1) {
+    const snaps = this.computeSnaps()
+    const { infinite } = this.lenis.options
+
+    const offset = (snap: SnapItem, axis: 'x' | 'y') => {
+      const { scroll, maxScroll } = this.lenis[axis]
+      // a snap point can be above the top of the page or below its end
+      const reachable = (coord: number) =>
+        infinite ? coord : Math.max(0, Math.min(coord, maxScroll))
+      const coord = snap[axis]
+      return this.snapDelta(
+        coord === undefined ? undefined : reachable(coord),
+        reachable(this.destination?.[axis] ?? scroll),
+        maxScroll
+      )
+    }
+    const offsets = snaps.map((snap) => ({
+      x: offset(snap, 'x'),
+      y: offset(snap, 'y'),
+    }))
+
+    let closest = 0
+    offsets.forEach(({ x, y }, i) => {
+      const best = offsets[closest]!
+      if (Math.hypot(x, y) < Math.hypot(best.x, best.y)) closest = i
+    })
+    const from = offsets[closest]
+    if (!from) return
+
+    // under 1px is where the page is: a browser can round the scroll position
+    const main = Math.abs(from.x) > Math.abs(from.y) ? from.x : from.y
+    if (Math.abs(main) >= 1 && Math.sign(main) === direction) {
+      this.goTo(closest)
+      return
+    }
+
+    // skip the snap points at the same place as the closest one
+    for (let i = 1; i < snaps.length; i++) {
+      let index = closest + i * direction
+      if (infinite) index = (index + snaps.length) % snaps.length
+      const to = offsets[index]
+      if (!to) return
+      if (Math.abs(to.x - from.x) >= 1 || Math.abs(to.y - from.y) >= 1) {
+        this.goTo(index)
+        return
+      }
+    }
   }
 
   goTo(index: number) {
@@ -426,6 +484,8 @@ export class Snap {
     // Instance `lock` (when set) overrides the target's own `lock`.
     const lock = this.options.lock ?? currentSnap.lock ?? false
 
+    this.destination = target
+
     // Callback payloads carry the snap's coordinates (and lock), not its
     // callback or animation overrides.
     const { onSnap, lerp, duration, easing, ...snapData } = currentSnap
@@ -433,7 +493,7 @@ export class Snap {
     // `scrollTo` runs the 2D target as one operation, firing onStart/onComplete
     // once for the whole snap — so 'start' / 'complete' emit once each.
     // Per-target animation overrides win over the instance's.
-    this.lenis.scrollTo(target, {
+    const scroll = this.lenis.scrollTo(target, {
       duration: duration ?? this.options.duration,
       easing: easing ?? this.options.easing,
       lerp: lerp ?? this.options.lerp,
@@ -454,6 +514,11 @@ export class Snap {
           ...snapData,
         })
       },
+    })
+
+    // landed or interrupted, unless another snap took over
+    void scroll.then(() => {
+      if (this.destination === target) this.destination = undefined
     })
   }
 

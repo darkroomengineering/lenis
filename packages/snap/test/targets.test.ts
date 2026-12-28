@@ -167,6 +167,8 @@ test('next() and previous() stop at the ends', async () => {
   snap.add(600)
 
   snap.next()
+  await expect.poll(() => window.scrollY).toBe(300)
+  snap.next()
   await expect.poll(() => window.scrollY).toBe(600)
   snap.next()
   expect(snap.currentSnapIndex).toBe(1)
@@ -186,4 +188,38 @@ test('infinite: next() wraps from the last target to the first', async () => {
 
   expect(snap.currentSnapIndex).toBe(0)
   await expect.poll(() => window.scrollY).toBe(300)
+})
+
+test('infinite: next() and previous() skip the end, the same place as the start', async () => {
+  setup({}, { infinite: true })
+  const { maxScroll } = lenis
+  for (const point of [0, 1000, 2000, maxScroll]) snap.add(point)
+
+  snap.previous()
+  await expect.poll(() => window.scrollY).toBe(2000)
+  await expect.poll(() => lenis.isScrolling).toBe(false)
+
+  snap.next()
+  await expect.poll(() => window.scrollY).toBe(0)
+  await expect.poll(() => lenis.isScrolling).toBe(false)
+
+  snap.next()
+  await expect.poll(() => window.scrollY).toBe(1000)
+})
+
+test('2D: next() goes through a grid from a point the page is close to', async () => {
+  setup({}, { orientation: 'both' })
+  for (const x of [0, 800]) for (const y of [0, 600]) snap.add({ x, y })
+  const position = () => [window.scrollX, window.scrollY]
+
+  // a bit off the first point
+  window.scrollTo(10, 20)
+  await expect.poll(() => [lenis.x.scroll, lenis.y.scroll]).toEqual([10, 20])
+
+  snap.next()
+  await expect.poll(position).toEqual([0, 600])
+  snap.next()
+  await expect.poll(position).toEqual([800, 0])
+  snap.previous()
+  await expect.poll(position).toEqual([0, 600])
 })
