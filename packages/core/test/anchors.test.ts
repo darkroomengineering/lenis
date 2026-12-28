@@ -121,8 +121,11 @@ function scrollsOnClick(link: HTMLAnchorElement, init?: MouseEventInit) {
   lenis = new Lenis({
     anchors: { immediate: true, onComplete: () => (completed = true) },
   })
-  // no tab or download opens
-  link.addEventListener('click', (event) => event.preventDefault())
+  // no page, tab or download opens. Added after Lenis has its own listener, so
+  // Lenis still sees a click that the browser is going to follow
+  window.addEventListener('click', (event) => event.preventDefault(), {
+    once: true,
+  })
   link.dispatchEvent(
     new MouseEvent('click', {
       bubbles: true,
@@ -133,6 +136,36 @@ function scrollsOnClick(link: HTMLAnchorElement, init?: MouseEventInit) {
   )
   return completed
 }
+
+test('a link that changes the query does not scroll the current page', () => {
+  const link = setup('target', '?page=2#target')
+
+  expect(scrollsOnClick(link)).toBe(false)
+})
+
+test('a link that changes the protocol does not scroll the current page', () => {
+  const link = setup('target', '#target')
+  link.protocol = location.protocol === 'http:' ? 'https:' : 'http:'
+
+  expect(scrollsOnClick(link)).toBe(false)
+})
+
+test('a link that changes the query scrolls when a client-side router took the click', () => {
+  const link = setup('target', '?page=2#target')
+  link.addEventListener('click', (event) => event.preventDefault())
+
+  expect(scrollsOnClick(link)).toBe(true)
+})
+
+// relative links inherit the login of a page opened as `https://user:pass@…`,
+// and `location.href` leaves it out
+test('an anchor link with a login in its url scrolls', () => {
+  const link = setup('target', '#target')
+  link.username = 'user'
+  link.password = 'pass'
+
+  expect(scrollsOnClick(link)).toBe(true)
+})
 
 test.for(['metaKey', 'ctrlKey', 'shiftKey', 'altKey'])(
   'a click with %s on an anchor link does not scroll',
