@@ -442,11 +442,16 @@ export class Lenis {
     const currentUrl = new URL(window.location.href)
 
     if (this.options.anchors) {
-      // Only the fragment can differ for a link to point into this document.
-      const page = currentUrl.href.split('#', 1)[0]
+      // compared part by part: a page opened with a login in its URL has it in
+      // `link.href` but not in `location.href`. Another query string is another
+      // page, unless a client-side router took the click and stays in this one
       const anchorElementUrl = linkElementsUrls.find(
         (targetUrl) =>
-          targetUrl.hash && targetUrl.href.split('#', 1)[0] === page
+          currentUrl.protocol === targetUrl.protocol &&
+          currentUrl.host === targetUrl.host &&
+          currentUrl.pathname === targetUrl.pathname &&
+          (currentUrl.search === targetUrl.search || event.defaultPrevented) &&
+          targetUrl.hash
       )
 
       if (anchorElementUrl) {
