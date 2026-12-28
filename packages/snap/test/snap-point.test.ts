@@ -122,3 +122,63 @@ test.each(['mandatory', 'proximity'] as const)(
     expect(started).toBe(1)
   }
 )
+
+// an element centered near the top of the page has a negative snap point
+test('next() goes down the page when a snap point is negative', async () => {
+  await setup({}, [-300, 100, 1000])
+
+  snap.next()
+  await expect.poll(() => window.scrollY).toBe(100)
+
+  snap.next()
+  await expect.poll(() => window.scrollY).toBe(1000)
+})
+
+// they are all at the top of the page, where it already is
+test('next() skips the snap points above the top of the page', async () => {
+  await setup({}, [-300, -100, 0, 500])
+
+  snap.next()
+  await expect.poll(() => window.scrollY).toBe(500)
+
+  snap.previous()
+  await expect.poll(() => window.scrollY).toBe(0)
+})
+
+test('next() and previous() start from where the page is', async () => {
+  window.scrollTo(0, 700)
+  await setup({}, [0, 300, 600, 900])
+
+  snap.next()
+  await expect.poll(() => window.scrollY).toBe(900)
+  await expect.poll(() => lenis.isScrolling).toBe(false)
+  // Lenis ignores a native scroll in the frame its own scroll ends
+  await nextFrame()
+  await nextFrame()
+
+  // the page moves without a snap
+  window.scrollTo(0, 400)
+  await expect.poll(() => lenis.scroll).toBe(400)
+
+  snap.previous()
+  await expect.poll(() => window.scrollY).toBe(300)
+})
+
+test('next() twice in a row moves two snap points', async () => {
+  await setup({}, [0, 300, 600, 900])
+
+  snap.next()
+  snap.next()
+  await expect.poll(() => window.scrollY).toBe(600)
+  await expect.poll(() => lenis.isScrolling).toBe(false)
+  expect(window.scrollY).toBe(600)
+})
+
+test('next() past the last snap point does not go back up', async () => {
+  window.scrollTo(0, 1200)
+  await setup({}, [0, 300, 600])
+
+  snap.next()
+  await sleep(300)
+  expect(window.scrollY).toBe(1200)
+})

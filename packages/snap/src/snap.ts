@@ -198,17 +198,53 @@ export class Snap {
       })
     })
 
-    snaps = snaps.sort((a, b) => Math.abs(a.value) - Math.abs(b.value))
+    snaps = snaps.sort((a, b) => a.value - b.value)
 
     return snaps
   }
 
+  /**
+   * Go to the closest snap point before the page
+   */
   previous() {
-    this.goTo((this.currentSnapIndex ?? 0) - 1)
+    const { from, values } = this.computePositions()
+
+    const index = values.findLastIndex((value) => value <= from - 1)
+    if (index !== -1) this.goTo(index)
   }
 
+  /**
+   * Go to the closest snap point after the page
+   */
   next() {
-    this.goTo((this.currentSnapIndex ?? 0) + 1)
+    const { from, values } = this.computePositions()
+
+    const index = values.findIndex((value) => value >= from + 1)
+    if (index !== -1) this.goTo(index)
+  }
+
+  /**
+   * Where the page stops for each snap point, and where next() and previous()
+   * start from. They look at least 1px away, since a browser can round the
+   * scroll position it lands on.
+   */
+  private computePositions() {
+    const { limit, scroll, isScrolling, userData } = this.lenis
+
+    // a snap point can be above the top of the page or below its end
+    const values = this.computeSnaps().map(({ value }) =>
+      Math.max(0, Math.min(value, limit))
+    )
+
+    // during a snap, start from the snap point the page is going to, so that
+    // calling next() twice moves two snap points
+    const isSnapping =
+      isScrolling === 'smooth' && userData?.initiator === 'snap'
+    const destination = isSnapping
+      ? values[this.currentSnapIndex ?? -1]
+      : undefined
+
+    return { from: destination ?? scroll, values }
   }
 
   goTo(index: number) {
@@ -330,7 +366,7 @@ export class Snap {
 
     const distance = Math.abs(scroll - snap.value)
 
-    // already on it: nothing to snap to, but next() and previous() start from it
+    // already on it: nothing to snap to
     if (distance === 0 && this.lenis.targetScroll === snap.value) {
       this.currentSnapIndex = snapIndex
       return
