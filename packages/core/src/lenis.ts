@@ -1187,7 +1187,14 @@ export class Lenis {
       target = clamp(0, target, this.limit)
     }
 
-    if (target === this.targetScroll) {
+    // Nothing to scroll (#378). Not for a programmatic call while an animation
+    // runs: `targetScroll` is then where a wheel is heading, or a position a
+    // pending scrollTo is about to leave. Gestures keep the shortcut, so a
+    // wheel past the limit does not restart the scroll.
+    if (
+      target === this.targetScroll &&
+      !(programmatic && this.animate.isRunning)
+    ) {
       onStart?.(this)
       onComplete?.(this)
       return
