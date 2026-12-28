@@ -1,10 +1,17 @@
-import { act, type ReactNode } from 'react'
+import { act, type ReactNode, useContext } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 
 import Lenis from '../../core/index'
 import LenisSync from '../../sync/index'
-import { type LenisInstance, ReactLenis, ReactLenisSync, useLenis } from '..'
+import {
+  LenisContext,
+  type LenisContextValue,
+  type LenisInstance,
+  ReactLenis,
+  ReactLenisSync,
+  useLenis,
+} from '..'
 
 let root: Root
 let container: HTMLElement
@@ -168,4 +175,38 @@ test('ReactLenisSync gives its instance to useLenis', async () => {
   )
 
   expect(lenis).toBeInstanceOf(LenisSync)
+})
+
+test.each([
+  ['ReactLenis', ReactLenis, Lenis],
+  ['ReactLenisSync', ReactLenisSync, LenisSync],
+])('%s hides the outer instance before its own is ready', async (_, Provider, Instance) => {
+  const seen: (LenisContextValue | null)[] = []
+  let nearest: LenisInstance | undefined
+  function Context() {
+    seen.push(useContext(LenisContext))
+    return null
+  }
+
+  await render(
+    <ReactLenis root>
+      <Reader onRead={(value) => (nearest = value)} />
+    </ReactLenis>
+  )
+  const outer = nearest
+  expect(outer).toBeInstanceOf(Lenis)
+
+  await render(
+    <ReactLenis root>
+      <Provider rootContext={false}>
+        <Context />
+        <Reader onRead={(value) => (nearest = value)} />
+      </Provider>
+    </ReactLenis>
+  )
+
+  expect(seen[0]).toMatchObject({ lenis: undefined })
+  expect(seen.at(-1)?.lenis).toBeInstanceOf(Instance)
+  expect(seen.at(-1)?.lenis).toBe(nearest)
+  expect(nearest).not.toBe(outer)
 })

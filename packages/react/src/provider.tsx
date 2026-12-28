@@ -170,9 +170,7 @@ export const ReactLenis: ForwardRefExoticComponent<
     if (!children) return null
 
     return (
-      <LenisContext.Provider
-        value={{ lenis: lenis!, addCallback, removeCallback }}
-      >
+      <LenisContext.Provider value={{ lenis, addCallback, removeCallback }}>
         {root ? (
           children
         ) : (
