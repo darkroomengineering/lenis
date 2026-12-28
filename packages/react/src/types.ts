@@ -15,7 +15,8 @@ export type LenisInstance = Lenis | LenisSync
 export type LenisScrollCallback = (lenis: LenisInstance) => void
 
 export type LenisContextValue = {
-  lenis: LenisInstance
+  /** `undefined` until the provider's effect creates the instance */
+  lenis: LenisInstance | undefined
   addCallback: (callback: LenisScrollCallback, priority: number) => void
   removeCallback: (callback: LenisScrollCallback) => void
 }
