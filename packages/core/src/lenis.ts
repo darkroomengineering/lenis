@@ -1504,11 +1504,23 @@ export class Lenis {
     // Resolve a selector / HTMLElement to a `node`
     let node: Element | null = null
     if (typeof _target === 'string') {
-      // getElementById accepts any valid HTML id (e.g. `#footnote-†`),
-      // querySelector would reject it as an invalid CSS selector
-      node = _target.startsWith('#')
-        ? document.getElementById(_target.slice(1))
-        : document.querySelector(_target)
+      if (_target.startsWith('#')) {
+        // getElementById accepts any valid HTML id (e.g. `#footnote-†`),
+        // querySelector would reject it as an invalid CSS selector
+        node = document.getElementById(_target.slice(1))
+
+        if (!node) {
+          try {
+            // a selector that starts with an id (e.g. `#section .title`)
+            node = document.querySelector(_target)
+          } catch {
+            // neither an id on the page nor a valid selector
+          }
+        }
+      } else {
+        node = document.querySelector(_target)
+      }
+
       if (!node) {
         if (_target === '#top') {
           return [{ axis: active, target: offsetFor(active) }]
