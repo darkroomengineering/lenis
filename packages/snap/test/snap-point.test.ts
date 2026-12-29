@@ -135,3 +135,30 @@ test('next() past the last snap point does not go back up', async () => {
   await sleep(300)
   expect(window.scrollY).toBe(1200)
 })
+
+// a short last section can't reach the top of the viewport
+test.each([
+  'closest',
+  'directional',
+] as const)('%s: the page can stay at its end, before the last snap point', async (mode) => {
+  let started = 0
+  const { clientHeight } = document.documentElement
+  content.style.height = `${clientHeight * 2 + 200}px`
+  window.scrollTo(0, clientHeight + 200)
+  setup({ mode, distanceThreshold: Number.POSITIVE_INFINITY }, [
+    0,
+    clientHeight,
+    clientHeight * 2,
+  ])
+  snap.on('start', () => started++)
+  expect(lenis.scroll).toBe(lenis.maxScroll)
+
+  window.dispatchEvent(
+    new WheelEvent('wheel', { deltaX: 0, deltaY: 60, cancelable: true })
+  )
+  await sleep(300)
+
+  expect(window.scrollY).toBe(lenis.maxScroll)
+  // closest finds the point the page is on, directional has nowhere to go
+  if (mode === 'directional') expect(started).toBe(0)
+})

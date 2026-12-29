@@ -419,13 +419,10 @@ export class Snap {
 
     const offset = (snap: SnapItem, axis: 'x' | 'y') => {
       const { scroll, maxScroll } = this.lenis[axis]
-      // a snap point can be above the top of the page or below its end
-      const reachable = (coord: number) =>
-        infinite ? coord : Math.max(0, Math.min(coord, maxScroll))
-      const coord = snap[axis]
+      const from = this.destination?.[axis] ?? scroll
       return this.snapDelta(
-        coord === undefined ? undefined : reachable(coord),
-        reachable(this.destination?.[axis] ?? scroll),
+        snap[axis],
+        infinite ? from : Math.max(0, Math.min(from, maxScroll)),
         maxScroll
       )
     }
@@ -639,7 +636,9 @@ export class Snap {
    * positions live on a circle of length `maxScroll`, so take the shortest
    * signed arc — targets across the seam stay reachable (scrolling up from
    * the first section picks the last one), matching core's own shortest-path
-   * rebase in `scrollTo`. `undefined` coords contribute 0 (axis untouched).
+   * rebase in `scrollTo`. Otherwise a target above the top of the page or below
+   * its end counts from where the page stops for it. `undefined` coords
+   * contribute 0 (axis untouched).
    */
   private snapDelta(
     coord: number | undefined,
@@ -647,11 +646,11 @@ export class Snap {
     period: number
   ): number {
     if (coord === undefined) return 0
-    const delta = coord - current
     if (this.lenis.options.infinite && period > 0) {
+      const delta = coord - current
       return delta - Math.round(delta / period) * period
     }
-    return delta
+    return Math.max(0, Math.min(coord, period)) - current
   }
 
   /**
