@@ -374,6 +374,9 @@ export class Lenis {
   }
 
   private dispatchScrollendEvent = () => {
+    // another scroll started since then, and its own end comes later
+    if (this.isScrolling) return
+
     this.options.wrapper.dispatchEvent(
       new CustomEvent('scrollend', {
         bubbles: this.options.wrapper === window,
