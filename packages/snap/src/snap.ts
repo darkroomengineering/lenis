@@ -223,17 +223,20 @@ export class Snap {
     if (index !== -1) this.goTo(index)
   }
 
+  // a snap point can be above the top of the page or below its end
+  private clampToPage = (value: number) =>
+    Math.max(0, Math.min(value, this.lenis.limit))
+
   /**
    * Where the page stops for each snap point, and where next() and previous()
    * start from. They look at least 1px away, since a browser can round the
    * scroll position it lands on.
    */
   private computePositions() {
-    const { limit, scroll, isScrolling, userData } = this.lenis
+    const { scroll, isScrolling, userData } = this.lenis
 
-    // a snap point can be above the top of the page or below its end
     const values = this.computeSnaps().map(({ value }) =>
-      Math.max(0, Math.min(value, limit))
+      this.clampToPage(value)
     )
 
     // during a snap, start from the snap point the page is going to, so that
@@ -320,9 +323,12 @@ export class Snap {
     // A key scrolls up to a page at once (`smoothKeyboard`): looking that far
     // ahead would skip a snap point, so only its direction counts
     if (e.event.type === 'keydown') delta = Math.sign(delta)
-    scroll = Math.ceil(this.lenis.scroll + delta)
+    scroll = this.clampToPage(Math.ceil(this.lenis.scroll + delta))
 
-    const snaps = this.computeSnaps()
+    // where the page stops for each of them, not where they are
+    const snaps = this.computeSnaps().map(({ value }) => ({
+      value: this.clampToPage(value),
+    }))
 
     if (snaps.length === 0) return
 
