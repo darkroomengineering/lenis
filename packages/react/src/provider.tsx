@@ -130,8 +130,11 @@ export const ReactLenis: ForwardRefExoticComponent<
       if (!lenis) return
 
       const onScroll: ScrollCallback = (data) => {
-        for (const { callback } of callbacksRefs.current) {
-          callback(data)
+        // A copy, so callbacks added while scrolling wait for the next scroll.
+        // One removed while scrolling is not called.
+        const entries = [...callbacksRefs.current]
+        for (const entry of entries) {
+          if (callbacksRefs.current.includes(entry)) entry.callback(data)
         }
       }
 
