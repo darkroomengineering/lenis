@@ -26,7 +26,7 @@ export type SnapOptions = {
   duration?: number
   /**
    * @default '50%'
-   * @description The distance threshold from the snap point to the scroll position. Ignored when `type` is `mandatory`. If a percentage, it is relative to the viewport size. If a number, it is absolute.
+   * @description The distance threshold from the snap point to the scroll position. Ignored when `type` is `mandatory`. If a percentage, it is relative to the size of the viewport, or of the `wrapper` if Lenis has one. If a number, it is absolute.
    */
   distanceThreshold?: number | `${number}%`
   /**
