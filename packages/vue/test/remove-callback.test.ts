@@ -91,3 +91,49 @@ test('removing the same callback twice does not remove another callback', () => 
   expect(first).not.toHaveBeenCalled()
   expect(last).toHaveBeenCalledTimes(1)
 })
+
+test('a callback that removes itself while scrolling does not skip the next one', () => {
+  const calls: string[] = []
+  const once = () => {
+    calls.push('once')
+    removeCallback(once)
+  }
+
+  addCallback(once, 0)
+  addCallback(() => calls.push('next'), 1)
+
+  lenisRef.value!.reset()
+  lenisRef.value!.reset()
+
+  expect(calls).toEqual(['once', 'next', 'next'])
+})
+
+test('a callback removed while scrolling is not called', () => {
+  const removed = vi.fn<ScrollCallback>()
+  const last = vi.fn<ScrollCallback>()
+
+  addCallback(() => removeCallback(removed), 0)
+  addCallback(removed, 1)
+  addCallback(last, 2)
+
+  lenisRef.value!.reset()
+
+  expect(removed).not.toHaveBeenCalled()
+  expect(last).toHaveBeenCalledTimes(1)
+})
+
+test('a callback added while scrolling waits for the next scroll', () => {
+  const calls: string[] = []
+  const added = () => calls.push('added')
+
+  addCallback(() => {
+    calls.push('first')
+    if (calls.length === 1) addCallback(added, -1)
+  }, 0)
+
+  lenisRef.value!.reset()
+  expect(calls).toEqual(['first'])
+
+  lenisRef.value!.reset()
+  expect(calls).toEqual(['first', 'added', 'first'])
+})
