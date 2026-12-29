@@ -64,3 +64,50 @@ test.for([
     ).toBe(expected)
   }
 )
+
+test.for(['vertical', 'horizontal'] as const)(
+  '%s: a percentage scroll-padding follows a wrapper that was just resized',
+  (orientation) => {
+    const position = () =>
+      orientation === 'vertical' ? wrapper.scrollTop : wrapper.scrollLeft
+    wrapper.style.cssText =
+      'width: 300px; height: 400px; overflow: hidden; scroll-padding: 10%'
+    lenis = new Lenis({ wrapper, orientation })
+    wrapper.style.width = '150px'
+    wrapper.style.height = '200px'
+    target.scrollIntoView({ block: 'start', inline: 'start' })
+    const native = position()
+    wrapper.scrollTo(0, 0)
+
+    lenis.scrollTo(target, { immediate: true })
+
+    expect(Math.abs(position() - native)).toBeLessThanOrEqual(1)
+  }
+)
+
+// `clientHeight` of the root is the height of the page without a doctype
+test('a percentage scroll-padding is relative to the viewport without a doctype', async () => {
+  lenis = new Lenis()
+  const frame = document.createElement('iframe')
+  frame.style.cssText = 'width: 300px; height: 400px; border: 0'
+  // a `srcdoc` never needs a doctype, a blob does
+  const html = `<html style="scroll-padding: 10%"><body style="margin: 0">
+    <div style="height: 5000px; padding-top: 2000px"><p style="margin: 0">target</p></div>
+    <script type="module">
+      import Lenis from '${new URL('../index.ts', import.meta.url).href}'
+      const lenis = new Lenis()
+      lenis.scrollTo('p', { immediate: true })
+      parent.postMessage({ mode: document.compatMode, scroll: scrollY }, '*')
+    </script></body></html>`
+  frame.src = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
+  const message = new Promise<MessageEvent>((resolve) => {
+    window.addEventListener('message', function listener(event) {
+      if (event.source !== frame.contentWindow) return
+      window.removeEventListener('message', listener)
+      resolve(event)
+    })
+  })
+  wrapper.append(frame)
+
+  expect((await message).data).toEqual({ mode: 'BackCompat', scroll: 1960 })
+})
