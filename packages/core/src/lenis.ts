@@ -1596,9 +1596,9 @@ export class Lenis {
         : containerStyle.scrollPaddingTop
     const scrollPadding = scrollPaddingRaw.endsWith('%')
       ? (Number.parseFloat(scrollPaddingRaw) / 100) *
-        ((axis.axis === 'x'
-          ? this.scrollingBox.width
-          : this.scrollingBox.height) ?? 0)
+        this.scrollingBox.measured[
+          axis.axis === 'x' ? 'clientWidth' : 'clientHeight'
+        ]
       : Number.parseFloat(scrollPaddingRaw)
 
     return (

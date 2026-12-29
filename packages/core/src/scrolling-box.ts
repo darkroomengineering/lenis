@@ -107,6 +107,12 @@ export class ScrollingBox {
           this.contentResizeObserver = new ResizeObserver(this.debouncedResize)
           this.contentResizeObserver.observe(this.content)
         }
+
+        // the root is as tall as the page, so its ResizeObserver misses a
+        // viewport that only changes in height
+        if (this.isRootElement) {
+          window.addEventListener('resize', this.debouncedResize)
+        }
       }
     }
 
@@ -116,6 +122,9 @@ export class ScrollingBox {
   destroy() {
     this.wrapperResizeObserver?.disconnect()
     this.contentResizeObserver?.disconnect()
+    if (this.debouncedResize) {
+      window.removeEventListener('resize', this.debouncedResize)
+    }
     this.wrapper.removeEventListener(
       'transitionend',
       this.onTransitionEnd as EventListener
@@ -136,13 +145,13 @@ export class ScrollingBox {
   }
 
   private onWrapperResize = () => {
-    this.width = this.wrapper.clientWidth
-    this.height = this.wrapper.clientHeight
+    this.width = this.measured.clientWidth
+    this.height = this.measured.clientHeight
   }
 
   private onContentResize = () => {
-    this.scrollHeight = this.wrapper.scrollHeight
-    this.scrollWidth = this.wrapper.scrollWidth
+    this.scrollHeight = this.measured.scrollHeight
+    this.scrollWidth = this.measured.scrollWidth
   }
 
   // https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollTopMax
@@ -170,6 +179,17 @@ export class ScrollingBox {
 
   get isRootElement() {
     return this.wrapper === document.documentElement
+  }
+
+  /**
+   * The element that reports the size of the scroll container. On a page
+   * without a doctype the viewport is on the body, and the root reports the
+   * size of the whole page.
+   */
+  get measured() {
+    return this.isRootElement && document.compatMode === 'BackCompat'
+      ? document.body
+      : this.wrapper
   }
 
   // https://developer.mozilla.org/en-US/docs/Glossary/Scroll_container
