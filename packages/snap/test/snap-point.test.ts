@@ -202,3 +202,40 @@ test('onSnapStart is called with reduced motion', async () => {
   expect(calls).toEqual(['start', 'complete'])
   expect(window.scrollY).toBe(1000)
 })
+
+// a short last section can't reach the top of the viewport
+test.each(['mandatory', 'proximity'] as const)(
+  '%s: the page can stay at its end, before the last snap point',
+  async (type) => {
+    let started = 0
+    const { innerHeight } = window
+    content.style.height = `${innerHeight * 2 + 200}px`
+    window.scrollTo(0, innerHeight + 200)
+    await setup({ type, onSnapStart: () => started++ }, [
+      0,
+      innerHeight,
+      innerHeight * 2,
+    ])
+    expect(lenis.scroll).toBe(lenis.limit)
+
+    window.dispatchEvent(
+      new WheelEvent('wheel', { deltaX: 0, deltaY: 60, cancelable: true })
+    )
+    await sleep(300)
+
+    expect(window.scrollY).toBe(lenis.limit)
+    expect(started).toBe(0)
+  }
+)
+
+test('mandatory: the page can stay at its top, after the first snap point', async () => {
+  await setup({ type: 'mandatory' }, [-300, 200])
+
+  window.dispatchEvent(
+    new WheelEvent('wheel', { deltaX: 0, deltaY: 10, cancelable: true })
+  )
+  await sleep(300)
+  await expect.poll(() => lenis.isScrolling).toBe(false)
+
+  expect(window.scrollY).toBe(0)
+})
