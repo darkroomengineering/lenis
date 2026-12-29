@@ -1665,10 +1665,14 @@ export class Lenis {
     return new Promise((resolve) => {
       const handleComplete = () => {
         if (--pending > 0) return
-        this.userData = {}
-        // also when this scroll replaced a locked one, whose lock would
-        // otherwise never be released
-        this.scrollToLocked = false
+        // A `scroll` listener may already have started another scroll:
+        // `userData` and the lock are then its own, and it clears them when it
+        // completes. Otherwise release the lock even if this scroll didn't take
+        // it: it may have replaced a locked one, which never releases it.
+        if (!this.isAnyAxisAnimating) {
+          this.userData = {}
+          this.scrollToLocked = false
+        }
         onComplete?.(this)
         resolve(true)
       }
