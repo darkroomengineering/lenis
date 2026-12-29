@@ -1208,6 +1208,7 @@ export class Lenis {
     this.userData = userData ?? {}
 
     if (immediate) {
+      onStart?.(this)
       this.animatedScroll = this.targetScroll = target
       this.setScroll(this.scroll)
       this.internalReset()

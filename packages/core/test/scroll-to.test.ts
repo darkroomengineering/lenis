@@ -42,3 +42,19 @@ test.for(['vertical', 'horizontal'] as const)(
     expect(position()).toBe(native)
   }
 )
+
+test('an immediate scrollTo calls onStart before it moves, then onComplete', () => {
+  lenis = new Lenis({ wrapper })
+  const calls: [string, number][] = []
+
+  lenis.scrollTo(500, {
+    immediate: true,
+    onStart: () => calls.push(['start', wrapper.scrollTop]),
+    onComplete: () => calls.push(['complete', wrapper.scrollTop]),
+  })
+
+  expect(calls).toEqual([
+    ['start', 0],
+    ['complete', 500],
+  ])
+})
