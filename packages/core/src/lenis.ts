@@ -46,6 +46,8 @@ export class Lenis {
   private _isLocked = false
   /** The lock of a `scrollTo({ lock: true })`, held until that scroll ends or is interrupted. Kept apart from the manual lock so that neither releases the other. */
   private _scrollToLocked = false
+  /** The id of the latest `scrollTo`, which `userData` and the `scrollTo` lock belong to. */
+  private _scrollToId = 0
   private _preventNextNativeScrollEvent = false
   /** True once a native scroll event arrived during the current `'native'` phase. A gesture alone starts that phase too, and may never scroll the page (at a limit, cancelled). */
   private _hasNativeScrolled = false
@@ -1648,6 +1650,7 @@ export class Lenis {
     // Operation-scoped userData: stays readable through every scroll callback
     // until the whole operation finishes (not wiped when the first axis lands).
     this.userData = userData ?? {}
+    const id = ++this._scrollToId
 
     // Operation-scoped lock: suppress gestures (on both axes) for the lifetime
     // of the call, then release when it completes (or when `reset` interrupts it).
@@ -1665,11 +1668,11 @@ export class Lenis {
     return new Promise((resolve) => {
       const handleComplete = () => {
         if (--pending > 0) return
-        // A `scroll` listener may already have started another scroll:
-        // `userData` and the lock are then its own, and it clears them when it
-        // completes. Otherwise release the lock even if this scroll didn't take
+        // Another scroll may have started since, from a `scroll` listener or on
+        // the other axis: `userData` and the lock are then its own, unless it
+        // was interrupted. The lock is released even if this scroll didn't take
         // it: it may have replaced a locked one, which never releases it.
-        if (!this.isAnyAxisAnimating) {
+        if (id === this._scrollToId || !this.isAnyAxisAnimating) {
           this.userData = {}
           this.scrollToLocked = false
         }
