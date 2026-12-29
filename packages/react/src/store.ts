@@ -31,7 +31,10 @@ export function useStore<S>(store: Store<S>) {
   const [state, setState] = useState(store.get())
 
   useEffect(() => {
-    return store.subscribe((state) => setState(state))
+    const update = () => setState(store.get())
+    // the store may have changed between the render and this effect
+    update()
+    return store.subscribe(update)
   }, [store])
 
   return state
