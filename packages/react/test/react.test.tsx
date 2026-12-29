@@ -210,3 +210,36 @@ test.each([
   expect(seen.at(-1)?.lenis).toBe(nearest)
   expect(nearest).not.toBe(outer)
 })
+
+test('callbacks can be added and removed while scrolling', async () => {
+  const calls: string[] = []
+  let context: LenisContextValue | null = null
+  function Context() {
+    context = useContext(LenisContext)
+    return null
+  }
+
+  await render(
+    <ReactLenis options={{ autoRaf: false }}>
+      <Context />
+    </ReactLenis>
+  )
+  const { lenis, addCallback, removeCallback } = context!
+
+  const removed = () => calls.push('removed')
+  addCallback(() => {
+    calls.push('first')
+    if (calls.length > 1) return
+    removeCallback(removed)
+    addCallback(() => calls.push('added'), -1)
+  }, 0)
+  addCallback(removed, 1)
+  addCallback(() => calls.push('last'), 2)
+
+  lenis!.resize()
+  expect(calls).toEqual(['first', 'last'])
+
+  calls.length = 0
+  lenis!.resize()
+  expect(calls).toEqual(['added', 'first', 'last'])
+})
