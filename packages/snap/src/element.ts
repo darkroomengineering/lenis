@@ -42,19 +42,29 @@ function addParentSticky(removed: StickyElement[]) {
   }
 }
 
-function offsetTop(element: HTMLElement, accumulator = 0) {
-  const top = accumulator + element.offsetTop
-  if (element.offsetParent) {
-    return offsetTop(element.offsetParent as HTMLElement, top)
+// Offset from the start of the wrapper's content, or from the page without a
+// wrapper. A positioned wrapper is an offset parent, so the walk stops there,
+// already inside its border. A static one is skipped: both are then measured
+// from the page.
+function offsetTop(element: HTMLElement, wrapper?: HTMLElement) {
+  let top = 0
+  let node: HTMLElement | null = element
+  while (node && node !== wrapper) {
+    top += node.offsetTop
+    node = node.offsetParent as HTMLElement | null
   }
+  if (wrapper && !node) top -= offsetTop(wrapper) + wrapper.clientTop
   return top
 }
 
-function offsetLeft(element: HTMLElement, accumulator = 0) {
-  const left = accumulator + element.offsetLeft
-  if (element.offsetParent) {
-    return offsetLeft(element.offsetParent as HTMLElement, left)
+function offsetLeft(element: HTMLElement, wrapper?: HTMLElement) {
+  let left = 0
+  let node: HTMLElement | null = element
+  while (node && node !== wrapper) {
+    left += node.offsetLeft
+    node = node.offsetParent as HTMLElement | null
   }
+  if (wrapper && !node) left -= offsetLeft(wrapper) + wrapper.clientLeft
   return left
 }
 
@@ -187,12 +197,8 @@ export class SnapElement {
       : []
     const { wrapper } = this
     if (this.options.ignoreTransform) {
-      top = offsetTop(this.element)
-      left = offsetLeft(this.element)
-      if (wrapper) {
-        top -= offsetTop(wrapper) + wrapper.clientTop
-        left -= offsetLeft(wrapper) + wrapper.clientLeft
-      }
+      top = offsetTop(this.element, wrapper)
+      left = offsetLeft(this.element, wrapper)
     } else {
       const rect = this.element.getBoundingClientRect()
       if (wrapper) {

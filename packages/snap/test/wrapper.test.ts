@@ -63,3 +63,39 @@ test('ignoreTransform measures against the wrapper too', async () => {
 
   await expect.poll(() => wrapper.scrollTop).toBe(200)
 })
+
+// a positioned wrapper is the offset parent of the sections, a static one is not
+test.each(['static', 'relative'])(
+  'ignoreTransform leaves the border of a %s wrapper out',
+  async (position: string) => {
+    wrapper.style.position = position
+    wrapper.style.border = '20px solid'
+    snap.addElement(sections[1]!, { ignoreTransform: true })
+    snap.goTo(0)
+
+    await expect.poll(() => wrapper.scrollTop).toBe(200)
+  }
+)
+
+test.each(['static', 'relative'])(
+  'ignoreTransform leaves the border of a horizontal %s wrapper out',
+  async (position: string) => {
+    snap.destroy()
+    lenis.destroy()
+    wrapper.style.position = position
+    wrapper.style.border = '20px solid'
+    content.style.cssText = 'display: flex; width: max-content'
+    for (const section of sections) section.style.width = '150px'
+    lenis = new Lenis({
+      autoRaf: true,
+      wrapper,
+      content,
+      orientation: 'horizontal',
+    })
+    snap = new Snap(lenis, { duration: 0.1 })
+    snap.addElement(sections[1]!, { ignoreTransform: true })
+    snap.goTo(0)
+
+    await expect.poll(() => wrapper.scrollLeft).toBe(150)
+  }
+)
