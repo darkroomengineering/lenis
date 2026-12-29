@@ -780,17 +780,21 @@ export class Lenis {
       return
     }
 
+    // The limit comes from rounded sizes, so the end of the scroll can be up to
+    // 1px before it
+    // https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollHeight#determine_if_an_element_has_been_totally_scrolled
+    const isEnd = (scroll: number) => this.limit - scroll < 1
+
     if (
       !this.options.overscroll ||
       this.options.infinite ||
       (this.options.wrapper !== window &&
         this.limit > 0 &&
-        ((this.animatedScroll > 0 && this.animatedScroll < this.limit) ||
+        ((this.animatedScroll > 0 && !isEnd(this.animatedScroll)) ||
           // adopted instances can be horizontal, so they compare their own
           // axis; others keep comparing deltaY as they always have
           (this.animatedScroll === 0 && (this._adopter ? delta : deltaY) > 0) ||
-          (this.animatedScroll === this.limit &&
-            (this._adopter ? delta : deltaY) < 0)))
+          (isEnd(this.animatedScroll) && (this._adopter ? delta : deltaY) < 0)))
     ) {
       // @ts-expect-error
       event.lenisStopPropagation = true
@@ -799,9 +803,7 @@ export class Lenis {
       isKeyboard &&
       this.options.wrapper !== window &&
       ((delta < 0 && this.animatedScroll <= 0 && this.targetScroll <= 0) ||
-        (delta > 0 &&
-          this.animatedScroll >= this.limit &&
-          this.targetScroll >= this.limit))
+        (delta > 0 && isEnd(this.animatedScroll) && isEnd(this.targetScroll)))
     ) {
       const style = getComputedStyle(this.rootElement)
       const overscrollBehavior = this.isHorizontal
@@ -1510,7 +1512,7 @@ export class Lenis {
     let hasOverscrollBehavior: boolean | undefined
 
     if (orientation === 'horizontal') {
-      scroll = Math.round(node.scrollLeft)
+      scroll = node.scrollLeft
       maxScroll = scrollWidth - clientWidth
       delta = deltaX
 
@@ -1518,7 +1520,7 @@ export class Lenis {
       isScrollable = isScrollableX
       hasOverscrollBehavior = hasOverscrollBehaviorX
     } else if (orientation === 'vertical') {
-      scroll = Math.round(node.scrollTop)
+      scroll = node.scrollTop
       maxScroll = scrollHeight - clientHeight
       delta = deltaY
 
@@ -1529,11 +1531,14 @@ export class Lenis {
       return false
     }
 
-    if (!hasOverscrollBehavior && (scroll >= maxScroll || scroll <= 0)) {
+    // same as `isEnd` in `onVirtualScroll`
+    const isAtEnd = maxScroll - scroll < 1
+
+    if (!hasOverscrollBehavior && (isAtEnd || scroll <= 0)) {
       return true
     }
 
-    const willScroll = delta > 0 ? scroll < maxScroll : scroll > 0
+    const willScroll = delta > 0 ? !isAtEnd : scroll > 0
 
     return willScroll && hasOverflow && isScrollable
   }
