@@ -1122,11 +1122,22 @@ export class Lenis {
       let node: Element | null = null
 
       if (typeof target === 'string') {
-        // getElementById accepts any valid HTML id (e.g. `#footnote-†`),
-        // querySelector would reject it as an invalid CSS selector
-        node = target.startsWith('#')
-          ? document.getElementById(target.slice(1))
-          : document.querySelector(target)
+        if (target.startsWith('#')) {
+          // getElementById accepts any valid HTML id (e.g. `#footnote-†`),
+          // querySelector would reject it as an invalid CSS selector
+          node = document.getElementById(target.slice(1))
+
+          if (!node) {
+            try {
+              // a selector that starts with an id (e.g. `#section .title`)
+              node = document.querySelector(target)
+            } catch {
+              // neither an id on the page nor a valid selector
+            }
+          }
+        } else {
+          node = document.querySelector(target)
+        }
 
         if (!node) {
           if (target === '#top') {

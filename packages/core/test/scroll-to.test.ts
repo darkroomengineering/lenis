@@ -42,3 +42,24 @@ test.for(['vertical', 'horizontal'] as const)(
     expect(position()).toBe(native)
   }
 )
+
+test('scrollTo a selector that starts with an id', () => {
+  wrapper.id = 'section'
+  target.className = 'target'
+  target.scrollIntoView({ block: 'start' })
+  const native = wrapper.scrollTop
+  wrapper.scrollTo(0, 0)
+  lenis = new Lenis({ wrapper })
+
+  lenis.scrollTo('#section .target', { immediate: true })
+
+  expect(native).toBeGreaterThan(0)
+  expect(wrapper.scrollTop).toBe(native)
+})
+
+test('scrollTo an id that is missing and not a valid selector does not throw', () => {
+  lenis = new Lenis({ wrapper })
+
+  expect(() => lenis.scrollTo('#100%', { immediate: true })).not.toThrow()
+  expect(wrapper.scrollTop).toBe(0)
+})
