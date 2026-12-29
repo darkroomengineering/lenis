@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'vite-plus/test'
+import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test'
 
 import Lenis from '../../core/index'
 import type { SnapOptions } from '../index'
@@ -181,4 +181,24 @@ test('next() past the last snap point does not go back up', async () => {
   snap.next()
   await sleep(300)
   expect(window.scrollY).toBe(1200)
+})
+
+test('onSnapStart is called with reduced motion', async () => {
+  const matchMedia = vi
+    .spyOn(window, 'matchMedia')
+    .mockReturnValue({ matches: true } as MediaQueryList)
+  const calls: string[] = []
+  await setup(
+    {
+      onSnapStart: () => calls.push('start'),
+      onSnapComplete: () => calls.push('complete'),
+    },
+    [0, 1000]
+  )
+  matchMedia.mockRestore()
+
+  snap.next()
+
+  expect(calls).toEqual(['start', 'complete'])
+  expect(window.scrollY).toBe(1000)
 })

@@ -63,3 +63,19 @@ test('scrollTo an id that is missing and not a valid selector does not throw', (
   expect(() => lenis.scrollTo('#100%', { immediate: true })).not.toThrow()
   expect(wrapper.scrollTop).toBe(0)
 })
+
+test('an immediate scrollTo calls onStart before it moves, then onComplete', () => {
+  lenis = new Lenis({ wrapper })
+  const calls: [string, number][] = []
+
+  lenis.scrollTo(500, {
+    immediate: true,
+    onStart: () => calls.push(['start', wrapper.scrollTop]),
+    onComplete: () => calls.push(['complete', wrapper.scrollTop]),
+  })
+
+  expect(calls).toEqual([
+    ['start', 0],
+    ['complete', 500],
+  ])
+})
