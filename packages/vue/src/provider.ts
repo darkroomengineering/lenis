@@ -121,8 +121,11 @@ const VueLenisImpl = defineComponent({
     }
 
     const onScroll: ScrollCallback = (data) => {
-      for (const { callback } of callbacks) {
-        callback(data)
+      // A copy, so callbacks added while scrolling wait for the next scroll.
+      // One removed while scrolling is not called.
+      const entries = [...callbacks]
+      for (const entry of entries) {
+        if (callbacks.includes(entry)) entry.callback(data)
       }
     }
 

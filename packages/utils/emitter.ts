@@ -19,9 +19,11 @@ export class Emitter {
    * @param args Data to pass to the event handlers
    */
   emit(event: string, ...args: unknown[]) {
-    const callbacks = this.events[event] || []
-    for (let i = 0, length = callbacks.length; i < length; i++) {
-      callbacks[i]?.(...args)
+    // A copy, so callbacks added while emitting wait for the next emit. One
+    // removed while emitting is not called.
+    const callbacks = [...(this.events[event] ?? [])]
+    for (const callback of callbacks) {
+      if (this.events[event]?.includes(callback)) callback(...args)
     }
   }
 
