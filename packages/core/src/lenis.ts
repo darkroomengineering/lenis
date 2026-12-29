@@ -1752,13 +1752,13 @@ export class Lenis {
     }
 
     if (immediate) {
+      onStart?.(this)
       axis.rawScroll = axis.rawTargetScroll = target
       axis.setScroll(axis.scroll)
       axis.reset()
       if (!this.isAnyAxisAnimating) this.isScrolling = false
       this.preventNextNativeScrollEvent()
       this.emit()
-      onStart?.(this)
       onComplete?.(this)
 
       this.scheduleScrollendEvent()
