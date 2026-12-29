@@ -1122,11 +1122,22 @@ export class Lenis {
       let node: Element | null = null
 
       if (typeof target === 'string') {
-        // getElementById accepts any valid HTML id (e.g. `#footnote-†`),
-        // querySelector would reject it as an invalid CSS selector
-        node = target.startsWith('#')
-          ? document.getElementById(target.slice(1))
-          : document.querySelector(target)
+        if (target.startsWith('#')) {
+          // getElementById accepts any valid HTML id (e.g. `#footnote-†`),
+          // querySelector would reject it as an invalid CSS selector
+          node = document.getElementById(target.slice(1))
+
+          if (!node) {
+            try {
+              // a selector that starts with an id (e.g. `#section .title`)
+              node = document.querySelector(target)
+            } catch {
+              // neither an id on the page nor a valid selector
+            }
+          }
+        } else {
+          node = document.querySelector(target)
+        }
 
         if (!node) {
           if (target === '#top') {
@@ -1157,11 +1168,23 @@ export class Lenis {
           ? Number.parseFloat(targetStyle.scrollMarginLeft)
           : Number.parseFloat(targetStyle.scrollMarginTop)
 
-        // Account for scroll-padding CSS property on the scroll container
+        // Account for scroll-padding CSS property on the scroll container,
+        // a percentage is relative to the size of the container
         const containerStyle = getComputedStyle(this.rootElement)
-        const scrollPadding = this.isHorizontal
-          ? Number.parseFloat(containerStyle.scrollPaddingLeft)
-          : Number.parseFloat(containerStyle.scrollPaddingTop)
+        const scrollPaddingValue = this.isHorizontal
+          ? containerStyle.scrollPaddingLeft
+          : containerStyle.scrollPaddingTop
+        let scrollPadding = Number.parseFloat(scrollPaddingValue)
+        if (scrollPaddingValue.endsWith('%')) {
+          // without a doctype, the size of the viewport is on the body
+          const container =
+            this.rootElement === document.documentElement &&
+            document.compatMode === 'BackCompat'
+              ? document.body
+              : this.rootElement
+          scrollPadding *=
+            container[this.isHorizontal ? 'clientWidth' : 'clientHeight'] / 100
+        }
 
         target =
           (this.isHorizontal ? rect.left : rect.top) +
