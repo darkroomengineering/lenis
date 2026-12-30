@@ -10,6 +10,8 @@ let wrapper: HTMLElement
 let content: HTMLElement
 let sections: HTMLElement[]
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
 beforeEach(() => {
   document.body.style.margin = '0'
   wrapper = document.createElement('div')
@@ -62,6 +64,21 @@ test('ignoreTransform measures against the wrapper too', async () => {
   snap.goTo(0)
 
   await expect.poll(() => wrapper.scrollTop).toBe(200)
+})
+
+// like an image that loads: the wrapper and the page keep their size
+test('snap points follow content that changes height above them', async () => {
+  snap.addElement(sections[2]!)
+  const [element] = snap.elements.values()
+  expect(element!.rect.top).toBe(400)
+  // the resize observer always reports once, and measures 500ms later
+  await sleep(800)
+
+  sections[0]!.style.height = '350px'
+  await expect.poll(() => element!.rect.top, { timeout: 3000 }).toBe(550)
+
+  snap.goTo(0)
+  await expect.poll(() => wrapper.scrollTop).toBe(550)
 })
 
 // a positioned wrapper is the offset parent of the sections, a static one is not
