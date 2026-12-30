@@ -261,6 +261,19 @@ test('infinite: Home and End stay within the lap the scroll is on', () => {
   expect(lenis.targetScroll).toBe(limit * 3)
 })
 
+test('infinite: Home and End do nothing when there is nothing to scroll', () => {
+  scroller.remove()
+  content.style.height = '10px'
+  const lenis = createLenis({ infinite: true })
+  expect(lenis.limit).toBe(0)
+
+  press('Home')
+  expect(lenis.targetScroll).toBe(0)
+
+  press('End')
+  expect(lenis.targetScroll).toBe(0)
+})
+
 test('a focused nested scroller keeps its keys until it reaches its end', () => {
   const lenis = createLenis()
   scroller.tabIndex = 0

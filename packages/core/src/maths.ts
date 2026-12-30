@@ -53,8 +53,11 @@ export function damp(x: number, y: number, lambda: number, deltaTime: number) {
  *
  * @param n Dividend
  * @param d Divisor
- * @returns Modulo
+ * @returns Modulo, or 0 when the divisor is 0
  */
 export function modulo(n: number, d: number) {
+  // avoid NaN
+  if (d === 0) return 0
+
   return ((n % d) + d) % d
 }
