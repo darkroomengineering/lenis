@@ -121,7 +121,8 @@ export class SnapElement {
       ignoreSticky = true,
       ignoreTransform = false,
     }: SnapElementOptions = {},
-    wrapper?: HTMLElement
+    wrapper?: HTMLElement,
+    content?: Element
   ) {
     this.element = element
     this.wrapper = wrapper
@@ -134,6 +135,8 @@ export class SnapElement {
 
     this.wrapperResizeObserver = new ResizeObserver(this.debouncedWrapperResize)
     this.wrapperResizeObserver.observe(document.body)
+    // what moves inside a wrapper does not resize the page
+    if (wrapper && content) this.wrapperResizeObserver.observe(content)
     this.onWrapperResize()
 
     this.resizeObserver = new ResizeObserver(this.onResize)

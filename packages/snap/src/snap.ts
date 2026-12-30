@@ -144,7 +144,15 @@ export class Snap {
   ): () => void {
     const id = uid()
 
-    this.elements.set(id, new SnapElement(element, options, this.customWrapper))
+    this.elements.set(
+      id,
+      new SnapElement(
+        element,
+        options,
+        this.customWrapper,
+        this.lenis.options.content
+      )
+    )
 
     return () => {
       this.elements.get(id)?.destroy()
