@@ -48,6 +48,26 @@ test('scrollTo the start replaces a scroll that has not moved yet', () => {
   expect(completed).toBe(1)
 })
 
+test('an animated scroll started in onStart keeps its own completion callback', () => {
+  lenis = new Lenis({ respectReducedMotion: false })
+  lenis.raf(1000)
+  const completed: string[] = []
+
+  lenis.scrollTo(400, {
+    onStart: () => {
+      lenis.scrollTo(800, {
+        duration: 0.1,
+        onComplete: () => completed.push('replacement'),
+      })
+    },
+    onComplete: () => completed.push('original'),
+  })
+  lenis.raf(1200)
+
+  expect(window.scrollY).toBe(800)
+  expect(completed).toEqual(['replacement'])
+})
+
 test('an immediate scrollTo jumps to where a wheel is already heading', async () => {
   await glide()
   let completedAt = -1

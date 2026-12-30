@@ -100,7 +100,7 @@ export class Animate {
     this.currentTime = 0
     this.isRunning = true
 
-    onStart?.()
     this.onUpdate = onUpdate
+    onStart?.()
   }
 }
