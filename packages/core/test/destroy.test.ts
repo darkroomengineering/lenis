@@ -70,6 +70,48 @@ test('a destroyed instance does not rewrite the classes of the live one', async 
   expect(root.classList.contains('lenis-smooth')).toBe(true)
 })
 
+test('an older instance cannot overwrite the new root classes', () => {
+  const old = new Lenis()
+  const current = new Lenis()
+  instances.push(old, current)
+  current.stop()
+
+  old.lock()
+
+  expect(root.classList.contains('lenis-locked')).toBe(false)
+  expect(getComputedStyle(root).overflowY).toBe('clip')
+})
+
+test('destroying an older instance keeps the new root stopped', () => {
+  const old = new Lenis()
+  const current = new Lenis()
+  instances.push(old, current)
+  current.stop()
+
+  old.destroy()
+
+  expect(Lenis.get(root)).toBe(current)
+  expect(root.classList.contains('lenis-stopped')).toBe(true)
+  expect(getComputedStyle(root).overflowY).toBe('clip')
+
+  current.destroy()
+  expect(root.classList.contains('lenis')).toBe(false)
+  expect(root.classList.contains('lenis-stopped')).toBe(false)
+})
+
+test('the older instance still cleans up its classes if the newer one left first', () => {
+  const old = new Lenis()
+  const current = new Lenis()
+  instances.push(old, current)
+  current.destroy()
+
+  old.stop()
+  expect(root.classList.contains('lenis-stopped')).toBe(true)
+
+  old.destroy()
+  expect(root.classList.contains('lenis-stopped')).toBe(false)
+})
+
 test('destroy() stops a running scroll when raf() is still called', () => {
   const lenis = new Lenis()
   instances.push(lenis)
