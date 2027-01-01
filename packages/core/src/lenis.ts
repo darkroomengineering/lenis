@@ -223,7 +223,9 @@ export class Lenis {
     // Setup dimensions instance
     this.dimensions = new Dimensions(wrapper, content, { autoResize })
 
-    // Setup class name
+    // Root providers can overlap during a page transition. The newest
+    // instance owns the classes from its first update.
+    instancesRegistry.set(this.rootElement, this)
     this.updateClassName()
 
     // Set the initial scroll value for all scroll information
@@ -269,8 +271,6 @@ export class Lenis {
       this.checkOverflow()
       this.rootElement.addEventListener('transitionend', this.onTransitionEnd)
     }
-
-    instancesRegistry.set(this.rootElement, this)
   }
 
   /**
@@ -330,7 +330,7 @@ export class Lenis {
     this.virtualScroll.destroy()
     this.dimensions.destroy()
 
-    this.cleanUpClassName()
+    if (!instancesRegistry.has(this.rootElement)) this.cleanUpClassName()
 
     if (this._rafId) {
       cancelAnimationFrame(this._rafId)
@@ -1671,6 +1671,9 @@ export class Lenis {
   }
 
   private updateClassName() {
+    const current = instancesRegistry.get(this.rootElement)
+    if (current && current !== this) return
+
     this.cleanUpClassName()
 
     this.className.split(' ').forEach((className) => {
