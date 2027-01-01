@@ -68,20 +68,27 @@ function offsetLeft(element: HTMLElement, wrapper?: HTMLElement) {
   return left
 }
 
-function scrollTop(element: HTMLElement, accumulator = 0) {
-  const top = accumulator + element.scrollTop
-  if (element.offsetParent) {
-    return scrollTop(element.offsetParent as HTMLElement, top)
+// How far the page and the element's offset parents have scrolled. Its own
+// scroll is left out: it moves what is inside the element, not the element.
+// Without a doctype, the scroll of the body is the one of the page.
+function scrollTop(element: HTMLElement) {
+  let top = window.scrollY
+  let node = element.offsetParent as HTMLElement | null
+  while (node && node !== document.scrollingElement) {
+    top += node.scrollTop
+    node = node.offsetParent as HTMLElement | null
   }
-  return top + window.scrollY
+  return top
 }
 
-function scrollLeft(element: HTMLElement, accumulator = 0) {
-  const left = accumulator + element.scrollLeft
-  if (element.offsetParent) {
-    return scrollLeft(element.offsetParent as HTMLElement, left)
+function scrollLeft(element: HTMLElement) {
+  let left = window.scrollX
+  let node = element.offsetParent as HTMLElement | null
+  while (node && node !== document.scrollingElement) {
+    left += node.scrollLeft
+    node = node.offsetParent as HTMLElement | null
   }
-  return left + window.scrollX
+  return left
 }
 
 export type SnapElementOptions = {
